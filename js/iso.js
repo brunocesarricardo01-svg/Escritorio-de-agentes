@@ -39,8 +39,12 @@ const ISO = (() => {
     return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
   }
 
-  /** hsl -> hex, usado pelo RGB das paredes */
+  /** hsl -> hex, usado pelos brilhos e acabamentos.
+      Escritório sóbrio: a saturação é sempre baixa, então o que era neon
+      colorido vira um brilho branco/prateado — só a luminosidade (l) ainda
+      varia, dando o pulso de luz sem o arco-íris.                        */
   function hsl(h, s, l) {
+    s = Math.min(s, 6);
     h = ((h % 360) + 360) % 360; s /= 100; l /= 100;
     const c = (1 - Math.abs(2 * l - 1)) * s;
     const x = c * (1 - Math.abs(((h / 60) % 2) - 1));

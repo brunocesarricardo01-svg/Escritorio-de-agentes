@@ -7,14 +7,18 @@ const AVATAR = (() => {
 
   /* ---------- bibliotecas de aparência ---------- */
   const SKIN = ['#f7d7bd', '#f0c29b', '#e0a878', '#c9854f', '#a2643b', '#7a4a2c', '#5a3620'];
+  /* cabelo: tons naturais + grisalho/platinado — nada de tinta neon,
+     é um escritório sóbrio */
   const HAIR_C = ['#140f0c', '#241a13', '#3d2a1a', '#6b4423', '#a8702f', '#d9b56a',
-                  '#8e8e93', '#e63946', '#8b5cf6', '#38bdf8', '#f472b6', '#22c55e'];
+                  '#8e8e93', '#5b5550', '#4a3425', '#8b4a2b', '#b8b8bc', '#c4b494'];
   const HAIR_S = ['curto', 'fade', 'ondulado', 'cacheado', 'longo', 'rabo',
                   'coque', 'raspado', 'moicano', 'chanel', 'afro', 'franja'];
-  const SHIRT = ['#7c6cff', '#18bfff', '#c4b8ff', '#23e08a', '#a855f7', '#f472b6',
-                 '#9d8cff', '#2563eb', '#e9edf8', '#1f2937', '#14b8a6', '#fb7185'];
-  const PANTS = ['#26304a', '#1b2030', '#3b3f52', '#4b5563', '#2f3e2f', '#312244',
-                 '#8b94a6', '#1e293b'];
+  /* roupa de escritório: branco, cinza, preto, azul-marinho — paleta
+     corporativa sóbria em vez do arco-íris gamer de antes */
+  const SHIRT = ['#ffffff', '#e8e9ec', '#1f2228', '#334155', '#6b7280', '#0f1115',
+                 '#f3f4f6', '#44474c', '#55585d', '#1e2a3a', '#78716c', '#c7c9ce'];
+  const PANTS = ['#23262b', '#2e3238', '#3b3f45', '#4b5563', '#55585d', '#1c1e22',
+                 '#8a8d91', '#30333a'];
 
   /* alturas de referência, em pixels acima do chão */
   const SCALE = 1.1;               // escala com que o boneco é desenhado na cena
@@ -372,7 +376,7 @@ const AVATAR = (() => {
     ctx.beginPath(); ctx.arc(cx, hy + 4.5, 11.4, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
     rr(ctx, cx - 13.6, hy + 5.4, 4.4, 7.4, 2, '#252c42', OUT, 1.2);
     rr(ctx, cx + 9.2, hy + 5.4, 4.4, 7.4, 2, '#252c42', OUT, 1.2);
-    ctx.fillStyle = 'rgba(56,189,248,.9)';
+    ctx.fillStyle = 'rgba(230,232,236,.9)';
     ctx.fillRect(mirror > 0 ? cx + 10 : cx - 12.8, hy + 7, 2.6, 1.6);
     ctx.strokeStyle = '#2a3148'; ctx.lineWidth = 1.6;
     ctx.beginPath();
@@ -387,7 +391,7 @@ const AVATAR = (() => {
     ctx.fillStyle = ISO.shade(c, -.15);
     ctx.beginPath(); ctx.ellipse(cx + mirror * 6, hy + 4.4, 11, 3.4, 0, Math.PI, 0); ctx.fill();
     ctx.strokeStyle = OUT; ctx.lineWidth = 1.2; ctx.stroke();
-    ctx.fillStyle = '#7c6cff'; ctx.fillRect(cx - 2, hy - 2.4, 4, 4);
+    ctx.fillStyle = '#e8e9ec'; ctx.fillRect(cx - 2, hy - 2.4, 4, 4);
   }
 
   /* ===========================================================

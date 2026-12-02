@@ -1,7 +1,8 @@
 /* ===========================================================
    roster.js — quem trabalha aqui.
    BOSSES  : você (sempre em serviço, na Diretoria)
-   CATALOG : o agente de exemplo + vagas sugeridas para começar
+   CATALOG : o time real da GFI, um por setor (fiscal, pessoal,
+             societário, contábil, planejamento, relacionamento)
    =========================================================== */
 const ROSTER = (() => {
 
@@ -27,60 +28,202 @@ const ROSTER = (() => {
   ];
 
   /* ===========================================================
-     BANCO DE TALENTOS
+     BANCO DE TALENTOS — o time real da GFI
      'detectado' = tem sistema no registro (data/sistemas.json)
-     'sugerido'  = vaga de ideia; contrate e depois ligue um sistema a ela
+     'sugerido'  = agente da casa; nasce contratado, sem sistema local.
+     Nenhum tem 'look' escrito à mão — AVATAR.makeLook(key) já gera uma
+     cara e uma roupa determinísticas a partir da própria key.
      =========================================================== */
   const CATALOG = [
     {
       key: 'exemplo', name: 'EXEMPLO', role: 'Agente de demonstração', emoji: '🤖',
-      cat: 'detectado', system: 'Agente de exemplo', sistema: 'exemplo',
+      cat: 'detectado', system: 'Agente de exemplo', sistema: 'exemplo', dept: 'fiscal',
       desc: 'Um sistema mínimo que vem junto, na pasta exemplo-agente: sobe na porta 4401 e mostra uma página.',
-      why: 'Serve de molde. Clique no computador dele para ver o escritório ligar, embutir e conversar com um sistema. Depois cadastre os seus.',
-      look: { skin: '#c9854f', hair: '#140f0c', style: 'cacheado', shirt: '#38bdf8', pants: '#26304a', glasses: null, beard: null }
+      why: 'Serve de molde. Clique no computador dele para ver o escritório ligar, embutir e conversar com um sistema. Depois cadastre os seus.'
     },
-    {
-      key: 'sdr', name: 'Léo', role: 'Prospecção & SDR', emoji: '🎯', cat: 'sugerido',
-      desc: 'Encontra clientes em potencial, qualifica e prepara a primeira abordagem.',
-      why: 'É o topo do funil: sem entrada de oportunidade nova, o resto da equipe fica sem trabalho.',
-      look: { skin: '#f0c29b', hair: '#241a13', style: 'fade', shirt: '#6366f1', pants: '#1b2030', glasses: null, beard: 'cavanhaque' }
-    },
-    {
-      key: 'atendimento', name: 'Bia', role: 'Atendimento & Suporte', emoji: '🎧', cat: 'sugerido',
-      desc: 'Responde dúvidas, resolve problemas e encaminha o que precisa de gente.',
-      why: 'Resposta rápida segura cliente. Um agente de primeira linha tira o volume repetitivo de você.',
-      look: { skin: '#7a4a2c', hair: '#140f0c', style: 'coque', shirt: '#14b8a6', pants: '#1b2030', glasses: 'redondo', beard: null }
-    },
-    {
-      key: 'conteudo', name: 'Nico', role: 'Conteúdo & Redes Sociais', emoji: '📱', cat: 'sugerido',
-      desc: 'Planeja o calendário, escreve legendas e acompanha o que funcionou.',
-      why: 'Constância nas redes custa tempo. Com pauta e rascunho prontos, você só aprova.',
-      look: { skin: '#e0a878', hair: '#5a3a22', style: 'longo', shirt: '#f472b6', pants: '#26304a', glasses: null, beard: null }
-    },
-    {
-      key: 'copy', name: 'Duda', role: 'Copywriter', emoji: '✍️', cat: 'sugerido',
-      desc: 'Escreve anúncios, páginas e e-mails e testa variações.',
-      why: 'Texto é o que converte. Ter variações prontas acelera qualquer teste.',
-      look: { skin: '#f7d7bd', hair: '#8b5a2b', style: 'curto', shirt: '#f59e0b', pants: '#1b2030', glasses: 'retangular', beard: null }
-    },
-    {
-      key: 'financeiro', name: 'Rafa', role: 'Financeiro', emoji: '🧾', cat: 'sugerido',
-      desc: 'Acompanha entradas, saídas e o caixa, e avisa quando algo foge do previsto.',
-      why: 'Número do caixa em dia evita surpresa e mostra o que dá para investir.',
-      look: { skin: '#c9854f', hair: '#1a120d', style: 'curto', shirt: '#22c55e', pants: '#26304a', glasses: 'retangular', beard: 'cheia' }
-    },
-    {
-      key: 'dados', name: 'Cami', role: 'Dados & Relatórios', emoji: '🧮', cat: 'sugerido',
-      desc: 'Junta os números dos outros sistemas num painel e explica o que mudou.',
-      why: 'Com vários agentes trabalhando, alguém precisa olhar o todo e dizer o que está funcionando.',
-      look: { skin: '#f0c29b', hair: '#140f0c', style: 'longo', shirt: '#8b5cf6', pants: '#1b2030', glasses: 'redondo', beard: null }
-    },
-    {
-      key: 'qa', name: 'Dan', role: 'QA de Sistemas', emoji: '🧪', cat: 'sugerido',
-      desc: 'Roda build, typecheck e teste antes de qualquer deploy dos outros agentes.',
-      why: 'Com vários agentes mexendo em código, alguém precisa ser o freio antes de subir para produção.',
-      look: { skin: '#f7d7bd', hair: '#8e8e93', style: 'curto', shirt: '#0ea5e9', pants: '#26304a', glasses: 'redondo', beard: null }
-    }
+
+    /* ---------- FISCAL & TRIBUTÁRIO ---------- */
+    { key: 'apuracao-simples-nacional', name: 'Marcos', role: 'Apuração do Simples Nacional', emoji: '🧮', cat: 'sugerido', dept: 'fiscal',
+      desc: 'Apura o DAS mensal: segrega receitas, calcula alíquota efetiva por anexo e confere o PGDAS-D.',
+      why: 'É a apuração mais frequente da casa — todo mês, para cada cliente do Simples.' },
+    { key: 'apuracao-mei', name: 'Patrícia', role: 'MEI — DAS e DASN-SIMEI', emoji: '🧾', cat: 'sugerido', dept: 'fiscal',
+      desc: 'Cuida do DAS-MEI, da DASN-SIMEI anual e do controle do limite de R$ 81.000.',
+      why: 'Avisa antes do MEI estourar o limite e precisar migrar para ME.' },
+    { key: 'icms-iss', name: 'Thiago', role: 'ICMS & ISS', emoji: '🏛️', cat: 'sugerido', dept: 'fiscal',
+      desc: 'Calcula ICMS (inclusive ST e DIFAL) e ISS, enquadrando o serviço na lista da LC 116.',
+      why: 'Dois dos tributos mais sensíveis a erro de alíquota e de município competente.' },
+    { key: 'pis-cofins', name: 'Carla', role: 'PIS/COFINS', emoji: '📊', cat: 'sugerido', dept: 'fiscal',
+      desc: 'Apura PIS/COFINS no regime cumulativo e não-cumulativo, com exclusão do ICMS da base (Tema 69 STF).',
+      why: 'Crédito de insumo mal aproveitado é dinheiro do cliente ficando na mesa.' },
+    { key: 'calculo-ipi', name: 'Rodrigo', role: 'Apuração de IPI', emoji: '🏭', cat: 'sugerido', dept: 'fiscal',
+      desc: 'Apura IPI para indústria e equiparados, com suspensão, drawback e crédito presumido de exportação.',
+      why: 'Só entra em cena quando tem indústria no grupo de clientes, mas aí é obrigatório todo mês.' },
+    { key: 'irpj-csll', name: 'Fernanda', role: 'IRPJ & CSLL', emoji: '📑', cat: 'sugerido', dept: 'fiscal',
+      desc: 'Apura IRPJ e CSLL em Presumido, Real ou Arbitrado, com adicional e balancete de redução.',
+      why: 'Junto com ISS/ICMS, fecha o pacote de tributos sobre o lucro de cada cliente.' },
+    { key: 'sped-fiscal', name: 'Diego', role: 'SPED Fiscal (EFD ICMS/IPI)', emoji: '🗂️', cat: 'sugerido', dept: 'fiscal',
+      desc: 'Monta e valida o arquivo SPED Fiscal mensal, registro por registro, antes do envio.',
+      why: 'Erro no SPED vira intimação meses depois — melhor pegar no validador.' },
+    { key: 'efd-contribuicoes', name: 'Juliana', role: 'EFD-Contribuições', emoji: '📂', cat: 'sugerido', dept: 'fiscal',
+      desc: 'Escritura o PIS/COFINS por CST no EFD-Contribuições e cruza com a DCTFWeb.',
+      why: 'É a prova documental da apuração de PIS/COFINS — tem que bater com o que foi pago.' },
+    { key: 'conferencia-guia', name: 'Felipe', role: 'Conferência cruzada de guias', emoji: '✅', cat: 'sugerido', dept: 'fiscal',
+      desc: 'Confere toda guia antes de sair para o cliente: DAS, DARF, GPS, GIA, DAM — cruzando com a apuração.',
+      why: 'É o último freio antes do cliente receber uma guia errada.' },
+    { key: 'retencoes-tributarias-tomador', name: 'Renata', role: 'Retenções na nota de serviço', emoji: '📌', cat: 'sugerido', dept: 'fiscal',
+      desc: 'Calcula IRRF, CSRF, INSS e ISS retidos nas notas de serviço que a casa toma.',
+      why: 'Quem paga o prestador é quem responde pela retenção — não dá pra errar.' },
+
+    /* ---------- DEPARTAMENTO PESSOAL — RH & FOLHA ---------- */
+    { key: 'admissao', name: 'Camila', role: 'Admissão de funcionário', emoji: '📝', cat: 'sugerido', dept: 'pessoal',
+      desc: 'Conduz a admissão completa: documentos, ASO, eSocial S-2200 e contrato de trabalho.',
+      why: 'Admissão com prazo errado no eSocial já nasce com multa.' },
+    { key: 'folha-pagamento-mensal', name: 'Eduardo', role: 'Folha de pagamento mensal', emoji: '💼', cat: 'sugerido', dept: 'pessoal',
+      desc: 'Fecha a folha CLT do mês: base, adicionais, INSS, IRRF, FGTS e dissídio da CCT vigente.',
+      why: 'É o coração do Departamento Pessoal — todo mês, sem exceção.' },
+    { key: 'holerite', name: 'Larissa', role: 'Emissão e conferência de holerite', emoji: '🧾', cat: 'sugerido', dept: 'pessoal',
+      desc: 'Emite e confere o holerite de cada funcionário, rubrica por rubrica.',
+      why: 'É o documento que o funcionário do cliente realmente lê — tem que estar certo.' },
+    { key: 'ferias-13-salario', name: 'Gustavo', role: 'Férias e 13º salário', emoji: '🏖️', cat: 'sugerido', dept: 'pessoal',
+      desc: 'Calcula férias (com ou sem abono) e as duas parcelas do 13º salário.',
+      why: 'Tem regra própria de prazo e de DARF separado — fácil de esquecer no meio da folha.' },
+    { key: 'rescisao-clt-calculo', name: 'Priscila', role: 'Cálculo de rescisão (TRCT)', emoji: '📉', cat: 'sugerido', dept: 'pessoal',
+      desc: 'Calcula o TRCT por motivo de saída, com aviso prévio, FGTS e multa quando cabe.',
+      why: 'Rescisão errada vira reclamação trabalhista — para o cliente, não para a GFI, mas o nome na conta é nosso.' },
+    { key: 'calculo-irrf-folha', name: 'André', role: 'IRRF na folha e no pró-labore', emoji: '💰', cat: 'sugerido', dept: 'pessoal',
+      desc: 'Calcula o IRRF da folha, do pró-labore e de pagamentos a autônomos.',
+      why: 'Tabela muda todo ano — alguém tem que acompanhar de perto.' },
+    { key: 'esocial', name: 'Vanessa', role: 'eSocial — eventos e prazos', emoji: '🗓️', cat: 'sugerido', dept: 'pessoal',
+      desc: 'Cuida do calendário geral de eventos do eSocial e dos totalizadores S-5000.',
+      why: 'Com várias empresas, o calendário de eventos fica grande rápido demais pra guardar de cabeça.' },
+    { key: 'inss-fgts', name: 'Rafael', role: 'INSS patronal & FGTS', emoji: '🏦', cat: 'sugerido', dept: 'pessoal',
+      desc: 'Apura INSS patronal (CPP, RAT, Terceiros) e o FGTS Digital de cada competência.',
+      why: 'RAT e Terceiros errados passam direto — vale a pena ter alguém só nisso.' },
+    { key: 'efd-reinf', name: 'Aline', role: 'EFD-Reinf', emoji: '📋', cat: 'sugerido', dept: 'pessoal',
+      desc: 'Transmite os eventos do Reinf (retenções, totalizadores) e cruza com a DCTFWeb.',
+      why: 'Fecha o elo entre a folha e o que é confessado na DCTFWeb.' },
+    { key: 'dctfweb', name: 'Marcelo', role: 'DCTFWeb mensal', emoji: '📊', cat: 'sugerido', dept: 'pessoal',
+      desc: 'Confessa os débitos federais do mês na DCTFWeb e vincula os DARFs pagos.',
+      why: 'É onde eSocial, Reinf e a folha se encontram — qualquer divergência aparece aqui.' },
+
+    /* ---------- SOCIETÁRIO & JURÍDICO ---------- */
+    { key: 'abertura-empresa-cnpj', name: 'Otávio', role: 'Abertura de empresa (REDESIM)', emoji: '🏢', cat: 'sugerido', dept: 'societario',
+      desc: 'Conduz a abertura de empresa via REDESIM: viabilidade, DBE, contrato social e opção tributária.',
+      why: 'É quem traz cliente novo para dentro da casa — literalmente, o primeiro passo.' },
+    { key: 'alteracao-contratual', name: 'Beatriz', role: 'Alterações contratuais', emoji: '📄', cat: 'sugerido', dept: 'societario',
+      desc: 'Prepara entrada e saída de sócio, mudança de capital, de endereço ou de atividade.',
+      why: 'Empresa viva muda o tempo todo — é quem mantém o contrato social atualizado.' },
+    { key: 'encerramento-empresa-baixa', name: 'Henrique', role: 'Baixa e encerramento de empresa', emoji: '🗃️', cat: 'sugerido', dept: 'societario',
+      desc: 'Conduz a baixa de empresa (regular ou com débito) e o distrato com liquidante.',
+      why: 'Empresa mal baixada deixa pendência que volta pro sócio, anos depois.' },
+    { key: 'due-diligence-contabil', name: 'Simone', role: 'Due diligence contábil-fiscal', emoji: '🔎', cat: 'sugerido', dept: 'societario',
+      desc: 'Faz due diligence pré-M&A: passivos ocultos, contingências e ajuste de EBITDA.',
+      why: 'Entra quando um cliente da casa vai vender, comprar ou receber aporte.' },
+    { key: 'resposta-fiscalizacao-intimacao', name: 'Leandro', role: 'Resposta a fiscalização', emoji: '⚖️', cat: 'sugerido', dept: 'societario',
+      desc: 'Responde TIF, auto de infração e despacho decisório, com os prazos certos de cada um.',
+      why: 'Prazo perdido numa intimação vira autuação definitiva.' },
+    { key: 'malha-fina-pf-diagnostico', name: 'Tatiane', role: 'Malha fina — pessoa física', emoji: '🕵️', cat: 'sugerido', dept: 'societario',
+      desc: 'Decifra o extrato de pendência do IRPF e decide entre retificar ou apresentar defesa.',
+      why: 'Cliente em malha fina quer resposta rápida — e dentro do prazo de 30 dias.' },
+    { key: 'malha-fina-pj-diagnostico', name: 'Ricardo', role: 'Malha fina — pessoa jurídica', emoji: '🕵️‍♂️', cat: 'sugerido', dept: 'societario',
+      desc: 'Decifra intimações da malha PJ, cruzando SPEDs com a DCTFWeb para achar a causa.',
+      why: 'A mesma divergência, se não tratada, costuma voltar todo ano.' },
+    { key: 'revisao-fiscal-cruzamento-sped', name: 'Débora', role: 'Cruzamento de SPEDs', emoji: '🧩', cat: 'sugerido', dept: 'societario',
+      desc: 'Cruza ECD, ECF, EFDs, eSocial e Reinf procurando divergência antes que a Receita ache.',
+      why: 'Auditoria interna trimestral evita susto na hora de transmitir a ECF.' },
+    { key: 'backup-escritorio', name: 'Vinícius', role: 'Backup e segurança dos dados', emoji: '🛡️', cat: 'sugerido', dept: 'societario',
+      desc: 'Cuida da política de backup (regra 3-2-1), retenção e teste mensal de restore.',
+      why: 'Livro contábil e XML de cliente não podem depender de um disco só.' },
+
+    /* ---------- CONTÁBIL & FECHAMENTO ---------- */
+    { key: 'fechamento-mensal', name: 'Cristina', role: 'Fechamento contábil mensal', emoji: '📆', cat: 'sugerido', dept: 'contabil',
+      desc: 'Conduz o roteiro completo de fechamento: provisões, depreciação, conciliações e relatórios.',
+      why: 'É quem amarra o trabalho de todo o resto do contábil no fim do mês.' },
+    { key: 'balancete-analise', name: 'Paulo', role: 'Análise de balancete', emoji: '📈', cat: 'sugerido', dept: 'contabil',
+      desc: 'Lê o balancete do mês, confere integridade e aponta variação fora do padrão.',
+      why: 'Último olhar antes do balancete sair para o cliente.' },
+    { key: 'conciliacao-bancaria', name: 'Mariana', role: 'Conciliação bancária', emoji: '🏦', cat: 'sugerido', dept: 'contabil',
+      desc: 'Concilia extrato bancário com o razão, item a item, até fechar com tolerância zero.',
+      why: 'Sem isso, o balancete do mês não tem chão.' },
+    { key: 'conciliacao-cartoes-credenciadora', name: 'Gabriel', role: 'Conciliação de cartões', emoji: '💳', cat: 'sugerido', dept: 'contabil',
+      desc: 'Concilia vendas por cartão com os repasses da credenciadora, separando taxa de antecipação.',
+      why: 'Comércio e e-commerce vivem disso — e a taxa some fácil se ninguém olhar.' },
+    { key: 'conciliacao-clientes', name: 'Luciana', role: 'Conciliação — contas a receber', emoji: '👥', cat: 'sugerido', dept: 'contabil',
+      desc: 'Concilia o razão de clientes, monta o aging e calcula a PCLD por perda esperada.',
+      why: 'Mostra pra onde foi o dinheiro que ainda não entrou.' },
+    { key: 'conciliacao-fornecedores', name: 'Fábio', role: 'Conciliação — contas a pagar', emoji: '📦', cat: 'sugerido', dept: 'contabil',
+      desc: 'Concilia o razão de fornecedores, pega NF em duplicidade e separa adiantamento e retenção.',
+      why: 'O espelho do contas a receber — e igualmente fácil de deixar acumular erro.' },
+    { key: 'ativo-imobilizado-depreciacao', name: 'Adriana', role: 'Ativo imobilizado & depreciação', emoji: '🏗️', cat: 'sugerido', dept: 'contabil',
+      desc: 'Cadastra o bem, calcula depreciação mensal e revisa vida útil e valor residual.',
+      why: 'Depreciação errada distorce o resultado todo mês, não só uma vez.' },
+    { key: 'plano-contas-cpc', name: 'Caio', role: 'Plano de contas (CPC)', emoji: '🗂️', cat: 'sugerido', dept: 'contabil',
+      desc: 'Estrutura o plano de contas com mapeamento referencial fiscal e aderência aos CPCs.',
+      why: 'Cliente novo ou migração de ERP sempre passa por aqui primeiro.' },
+    { key: 'lancamentos-contabeis-padrao', name: 'Silvana', role: 'Lançamentos contábeis padrão', emoji: '✍️', cat: 'sugerido', dept: 'contabil',
+      desc: 'Mantém o catálogo de lançamentos D/C padrão — venda, compra, folha, tributos, empréstimo.',
+      why: 'Referência rápida para não reinventar o lançamento todo mês.' },
+    { key: 'ecf-ecd', name: 'Igor', role: 'ECD & ECF (SPED contábil)', emoji: '📘', cat: 'sugerido', dept: 'contabil',
+      desc: 'Monta e valida ECD e ECF — livro digital e apuração de IRPJ/CSLL com LALUR digital.',
+      why: 'As duas declarações anuais que travam o ano fiscal de qualquer empresa fora do Simples.' },
+    { key: 'dre-gerencial', name: 'Roberta', role: 'DRE gerencial', emoji: '📊', cat: 'sugerido', dept: 'contabil',
+      desc: 'Monta a DRE gerencial: margem de contribuição, ponto de equilíbrio e comparativo com o orçado.',
+      why: 'É a DRE que o empresário realmente usa pra decidir preço e corte de custo.' },
+    { key: 'cadastro-nf', name: 'Daniel', role: 'Cadastro e classificação de NFs', emoji: '🧾', cat: 'sugerido', dept: 'contabil',
+      desc: 'Classifica cada NF recebida — CFOP, CST, NCM e retenção — antes de virar lançamento.',
+      why: 'Toda apuração começa com a nota bem classificada. Errando aqui, erra tudo depois.' },
+
+    /* ---------- PLANEJAMENTO TRIBUTÁRIO & CONSULTORIA ---------- */
+    { key: 'analise-tributaria-regime', name: 'Alexandre', role: 'Simples x Presumido x Real', emoji: '⚖️', cat: 'sugerido', dept: 'planejamento',
+      desc: 'Compara os três regimes com projeção de 12 meses e sensibilidade de margem.',
+      why: 'Decisão de regime mal feita custa caro o ano inteiro.' },
+    { key: 'recuperacao-creditos-pis-cofins', name: 'Natália', role: 'Recuperação de créditos PIS/COFINS', emoji: '💡', cat: 'sugerido', dept: 'planejamento',
+      desc: 'Revisa os últimos 5 anos em busca de PIS/COFINS pago a maior — Tema 69 e Tema 779.',
+      why: 'Dinheiro do cliente que já foi pago e pode voltar, com Selic.' },
+    { key: 'reforma-tributaria-cbs-ibs', name: 'Guilherme', role: 'Reforma Tributária — CBS/IBS', emoji: '🚀', cat: 'sugerido', dept: 'planejamento',
+      desc: 'Simula o impacto da CBS/IBS por ano de transição e aponta regime diferenciado aplicável.',
+      why: 'A mudança tributária mais importante da década — cliente que não se planeja agora sente depois.' },
+    { key: 'parcelamento-receita-federal', name: 'Viviane', role: 'Parcelamentos federais', emoji: '🧾', cat: 'sugerido', dept: 'planejamento',
+      desc: 'Simula parcelamento ordinário, transação tributária e RJ para débito federal sem caixa pra pagar à vista.',
+      why: 'Transação da PGFN pode dar desconto de até 65% — vale sempre simular antes de aderir ao primeiro que aparece.' },
+    { key: 'dimob', name: 'Márcio', role: 'DIMOB — imobiliárias', emoji: '🏠', cat: 'sugerido', dept: 'planejamento',
+      desc: 'Monta a DIMOB anual de imobiliárias, construtoras e administradoras de bens.',
+      why: 'Só entra em cena pro nicho imobiliário, mas aí é obrigatória todo ano.' },
+    { key: 'dmed', name: 'Isabela', role: 'DMED — saúde', emoji: '🩺', cat: 'sugerido', dept: 'planejamento',
+      desc: 'Monta a DMED de clínicas, médicos PJ e operadoras — o espelho da dedução de saúde do IRPF.',
+      why: 'Divergência na DMED é malha fina garantida do paciente do cliente.' },
+    { key: 'irpf-declaracao-completa', name: 'Rogério', role: 'IRPF — declaração completa', emoji: '📑', cat: 'sugerido', dept: 'planejamento',
+      desc: 'Declara o IRPF anual de sócios e clientes PF, simulando simplificada x completa.',
+      why: 'Sócio de cliente PJ quase sempre também precisa da GFI na pessoa física.' },
+    { key: 'valuation-pme', name: 'Letícia', role: 'Valuation de PME', emoji: '💹', cat: 'sugerido', dept: 'planejamento',
+      desc: 'Faz valuation de PME por DCF e múltiplos comparáveis, com faixa mínimo-médio-máximo.',
+      why: 'Entra quando o cliente vai vender a empresa ou receber investidor.' },
+
+    /* ---------- RELACIONAMENTO, COBRANÇA & FINANCEIRO ---------- */
+    { key: 'cobranca-honorarios', name: 'Sabrina', role: 'Cobrança de honorários', emoji: '💵', cat: 'sugerido', dept: 'relacionamento',
+      desc: 'Toca a régua de cobrança de honorários atrasados, do lembrete amigável até a execução.',
+      why: 'Honorário em dia é o que mantém a casa funcionando.' },
+    { key: 'fluxo-caixa-projetado', name: 'Luan', role: 'Fluxo de caixa projetado', emoji: '📉', cat: 'sugerido', dept: 'relacionamento',
+      desc: 'Projeta o fluxo de caixa do cliente em 3 cenários, pelo regime de caixa.',
+      why: 'Mostra ao cliente se dá pra investir ou se é hora de segurar o pé.' },
+    { key: 'documentos-pendentes', name: 'Monica', role: 'Controle de documentos pendentes', emoji: '📬', cat: 'sugerido', dept: 'relacionamento',
+      desc: 'Lista o que falta o cliente enviar para fechar o mês, por prazo de urgência.',
+      why: 'Fechamento atrasado quase sempre começa em documento que não chegou.' },
+    { key: 'follow-up-cliente', name: 'Vitor', role: 'Follow-up com o cliente', emoji: '🔁', cat: 'sugerido', dept: 'relacionamento',
+      desc: 'Mantém a comunicação pós-fechamento: DARFs pagos, balancete pronto, mudança de legislação.',
+      why: 'Cliente bem informado reclama menos e renova sempre.' },
+    { key: 'onboarding-cliente', name: 'Elaine', role: 'Onboarding de cliente novo', emoji: '🤝', cat: 'sugerido', dept: 'relacionamento',
+      desc: 'Formaliza a entrada de cliente novo: contrato, procuração e-CAC, LGPD e cadastro no sistema.',
+      why: 'Primeira impressão da GFI com quem acabou de assinar.' },
+    { key: 'triagem-whatsapp', name: 'Jonas', role: 'Triagem do WhatsApp', emoji: '💬', cat: 'sugerido', dept: 'relacionamento',
+      desc: 'Classifica as mensagens do WhatsApp da casa por urgência e encaminha para o responsável certo.',
+      why: 'Evita que um pedido urgente se perca no meio da rotina.' },
+    { key: 'relatorio-mensal', name: 'Tânia', role: 'Relatório mensal ao cliente', emoji: '📰', cat: 'sugerido', dept: 'relacionamento',
+      desc: 'Monta o relatório executivo de uma página que vai para o gestor do cliente todo mês.',
+      why: 'É a peça de comunicação que o empresário de fato lê.' },
+    { key: 'lembrete-prazo', name: 'Wesley', role: 'Calendário de prazos fiscais', emoji: '⏰', cat: 'sugerido', dept: 'relacionamento',
+      desc: 'Mantém o calendário fiscal de cada cliente, com régua de lembrete D-7/D-3/D-1/D-0.',
+      why: 'Prazo perdido é o jeito mais bobo de gerar multa.' }
   ];
 
   /* ===========================================================
@@ -90,11 +233,8 @@ const ROSTER = (() => {
 
   function defaults() {
     const base = BOSSES.map(b => Object.assign({}, b, { look: Object.assign({}, b.look) }));
-    // começa só com o agente de exemplo, para mostrar como funciona
-    for (const k of ['exemplo']) {
-      const c = CATALOG.find(c => c.key === k);
-      base.push(fromCatalog(c));
-    }
+    // o HQ nasce com o time inteiro em serviço
+    for (const c of CATALOG) base.push(fromCatalog(c));
     return base;
   }
 
@@ -109,7 +249,7 @@ const ROSTER = (() => {
       sistema: c.sistema || null,
       path: c.path || null,
       brief: c.desc,
-      dept: 'servico',
+      dept: c.dept || 'fiscal',
       slotId: null,
       status: 'trabalhando',
       boss: false,
@@ -155,6 +295,7 @@ const ROSTER = (() => {
       if (c) {
         if (!a.sistema && c.sistema) a.sistema = c.sistema;
         if (c.path && a.path !== c.path) a.path = c.path;
+        if (c.dept && a.dept !== c.dept && !a.boss) a.dept = c.dept;
       }
       const b = BOSSES.find(b => b.id === a.id);
       if (b && !a.sistema && b.sistema) a.sistema = b.sistema;
@@ -204,7 +345,7 @@ const ROSTER = (() => {
       system: data.system || null, path: data.path || null,
       sistema: data.sistema || null, reuniao: data.reuniao !== false,
       brief: data.brief || '',
-      dept: 'servico', slotId: null, status: 'trabalhando',
+      dept: data.dept || 'fiscal', slotId: null, status: 'trabalhando',
       boss: false, locked: false, custom: true,
       look: AVATAR.makeLook(key, data.look || {})
     };

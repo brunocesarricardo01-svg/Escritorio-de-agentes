@@ -197,7 +197,7 @@ class Actor {
   wander() {
     const room = this.a.status === 'descanso' ? WORLD.ROOMS.lounge
                : this.a.status === 'reuniao'  ? WORLD.ROOMS.reuniao
-               : WORLD.ROOMS.servico;
+               : WORLD.ROOMS[this.a.dept] || WORLD.ROOMS.fiscal;
     for (let i = 0; i < 14; i++) {
       const x = room.x1 + Math.floor(Math.random() * (room.x2 - room.x1));
       const y = room.y1 + Math.floor(Math.random() * (room.y2 - room.y1));
@@ -344,14 +344,22 @@ const actors = new Map();
     computador de outro. Mesa que sumiu do mapa ou que já é de alguém é
     trocada por outra livre. */
 function garanteEstacao() {
+  // cada departamento tem o próprio pool de mesas; um agente só cai fora
+  // do seu setor se o setor dele já estiver lotado (sobra controlada)
   const mesas = FURN.workSlots.filter(s => !s.vip).sort((a, b) => a.id < b.id ? -1 : 1);
+  const porDept = new Map();
+  for (const m of mesas) {
+    if (!porDept.has(m.room)) porDept.set(m.room, []);
+    porDept.get(m.room).push(m);
+  }
   const tomadas = new Set();
   let mudou = false;
   for (const ag of ROSTER.all()) {
     if (ag.boss) { if (ag.slotId) tomadas.add(ag.slotId); continue; }
     const valida = ag.slotId && mesas.some(m => m.id === ag.slotId) && !tomadas.has(ag.slotId);
     if (valida) { tomadas.add(ag.slotId); continue; }
-    const livre = mesas.find(m => !tomadas.has(m.id));
+    const doDept = porDept.get(ag.dept) || [];
+    const livre = doDept.find(m => !tomadas.has(m.id)) || mesas.find(m => !tomadas.has(m.id));
     ag.slotId = livre ? livre.id : null;
     if (livre) tomadas.add(livre.id);
     mudou = true;
@@ -436,7 +444,7 @@ function frame(now) {
   // fundo
   if (!bgCache || bgCache.w !== cw || bgCache.h !== ch) {
     const g = ctx.createRadialGradient(cw / 2, ch * .42, 40, cw / 2, ch * .42, Math.max(cw, ch) * .8);
-    g.addColorStop(0, '#141a2e'); g.addColorStop(.6, '#090b13'); g.addColorStop(1, '#05060a');
+    g.addColorStop(0, '#fbfbfc'); g.addColorStop(.6, '#eef0f2'); g.addColorStop(1, '#dde0e4');
     bgCache = { g, w: cw, h: ch };
   }
   ctx.fillStyle = bgCache.g; ctx.fillRect(0, 0, cw, ch);
@@ -615,39 +623,58 @@ function renderTeam() {
   }
 }
 
+function hireCard(c) {
+  const hired = ROSTER.isHired(c.key);
+  const el = document.createElement('div');
+  el.className = 'hcard' + (hired ? ' hired' : '');
+  el.innerHTML = `
+    <div class="top">
+      <div class="emo">${c.emoji}</div>
+      <div class="nm">${esc(c.name)} <span style="color:var(--txt-dim);font-weight:600">· ${esc(c.role)}</span></div>
+      <span class="tag ${c.cat}">${c.cat === 'detectado' ? 'na máquina' : 'sugestão'}</span>
+    </div>
+    <p class="desc">${esc(c.desc)}</p>
+    <p class="why"><b>Por que vale:</b> ${esc(c.why)}</p>
+    ${c.path ? `<p class="desc" style="font-family:monospace;font-size:10.5px;opacity:.6">${esc(c.path)}</p>` : ''}
+    <div class="acts">
+      <button class="mini act">${hired ? '✓ já contratado' : '＋ contratar'}</button>
+    </div>`;
+  const btn = el.querySelector('.act');
+  btn.disabled = hired;
+  btn.addEventListener('click', () => {
+    const a = ROSTER.hire(c.key);
+    if (!a) return;
+    syncActors(); renderAll();
+    toast(`${a.name} foi contratado(a) — entrando pela recepção.`);
+    const ac = actors.get(a.id);
+    if (ac) focusTile(ac.x, ac.y, 0.6);
+  });
+  return el;
+}
+
 let hireCat = 'todos';
 function renderHire() {
   const box = $('#hire-list');
   box.innerHTML = '';
   const list = ROSTER.CATALOG.filter(c => hireCat === 'todos' || c.cat === hireCat);
 
+  // agrupado por setor — senão uma lista de dezenas de agentes fica ilegível
+  const porDept = new Map();
   for (const c of list) {
-    const hired = ROSTER.isHired(c.key);
-    const el = document.createElement('div');
-    el.className = 'hcard' + (hired ? ' hired' : '');
-    el.innerHTML = `
-      <div class="top">
-        <div class="emo">${c.emoji}</div>
-        <div class="nm">${esc(c.name)} <span style="color:var(--txt-dim);font-weight:600">· ${esc(c.role)}</span></div>
-        <span class="tag ${c.cat}">${c.cat === 'detectado' ? 'na máquina' : 'sugestão'}</span>
-      </div>
-      <p class="desc">${esc(c.desc)}</p>
-      <p class="why"><b>Por que vale:</b> ${esc(c.why)}</p>
-      ${c.path ? `<p class="desc" style="font-family:monospace;font-size:10.5px;opacity:.6">${esc(c.path)}</p>` : ''}
-      <div class="acts">
-        <button class="mini act">${hired ? '✓ já contratado' : '＋ contratar'}</button>
-      </div>`;
-    const btn = el.querySelector('.act');
-    btn.disabled = hired;
-    btn.addEventListener('click', () => {
-      const a = ROSTER.hire(c.key);
-      if (!a) return;
-      syncActors(); renderAll();
-      toast(`${a.name} foi contratado(a) — entrando pela recepção.`);
-      const ac = actors.get(a.id);
-      if (ac) focusTile(ac.x, ac.y, 0.6);
-    });
-    box.appendChild(el);
+    const d = c.dept || 'fiscal';
+    if (!porDept.has(d)) porDept.set(d, []);
+    porDept.get(d).push(c);
+  }
+  const ordem = ['diretoria', ...WORLD.DEPT_IDS];
+  for (const dept of ordem) {
+    const grupo = porDept.get(dept);
+    if (!grupo || !grupo.length) continue;
+    const r = WORLD.ROOMS[dept];
+    const h = document.createElement('div');
+    h.className = 'hire-section';
+    h.innerHTML = `<span style="width:9px;height:9px;border-radius:3px;background:${r.accent};box-shadow:0 0 9px ${r.accent};display:inline-block;margin-right:7px"></span>${esc(r.name)}`;
+    box.appendChild(h);
+    for (const c of grupo) box.appendChild(hireCard(c));
   }
 
   // criar agente do zero
@@ -667,12 +694,15 @@ function renderHire() {
 function renderRooms() {
   const box = $('#rooms-list');
   box.innerHTML = '';
-  const order = ['diretoria', 'servico', 'lounge', 'reuniao', 'corredor'];
+  const order = ['diretoria', ...WORLD.DEPT_IDS, 'lounge', 'reuniao', 'corredor'];
   for (const id of order) {
     const r = WORLD.ROOMS[id];
     const inside = Array.from(actors.values()).filter(ac =>
       !ac.hidden && WORLD.roomAt(Math.round(ac.x), Math.round(ac.y)) === id);
-    const cap = id === 'servico' ? 18 : id === 'diretoria' ? 2 : id === 'reuniao' ? 8 : id === 'lounge' ? FURN.restSlots.length : 0;
+    const emSala = (s) => WORLD.roomAt(Math.round(s.x), Math.round(s.y)) === id;
+    const cap = id === 'diretoria' ? 2 : id === 'reuniao' ? FURN.meetSlots.length
+              : id === 'lounge' ? FURN.restSlots.filter(emSala).length : id === 'corredor' ? 0
+              : FURN.workSlots.filter(s => s.room === id).length;
     const pct = cap ? Math.min(100, inside.length / cap * 100) : 0;
     const el = document.createElement('div');
     el.className = 'roomcard';
@@ -682,8 +712,8 @@ function renderRooms() {
       <div class="rmeta" style="color:${r.accent}">${inside.length} pessoa(s) agora${cap ? ` · ${cap} lugares` : ''}</div>
       ${cap ? `<div class="bar"><i style="width:${pct}%;background:${r.accent}"></i></div>` : ''}`;
     el.addEventListener('click', () => {
-      if (id === 'corredor') focusTile(24, 20, 0.7);
-      else focusTile((r.x1 + r.x2) / 2, (r.y1 + r.y2) / 2, 0.7);
+      if (id === 'corredor') focusTile(WORLD.SPAWN.x - 2, WORLD.SPAWN.y, 0.6);
+      else focusTile((r.x1 + r.x2) / 2, (r.y1 + r.y2) / 2, 0.55);
     });
     box.appendChild(el);
   }
@@ -694,7 +724,7 @@ function renderStats() {
   $('#st-idle').textContent = ROSTER.count('descanso');
   $('#st-off').textContent  = ROSTER.count('offline');
   const leg = $('#roomlegend');
-  leg.innerHTML = ['diretoria', 'servico', 'lounge', 'reuniao'].map(id => {
+  leg.innerHTML = ['diretoria', ...WORLD.DEPT_IDS, 'lounge', 'reuniao'].map(id => {
     const r = WORLD.ROOMS[id];
     const n = Array.from(actors.values()).filter(ac =>
       !ac.hidden && WORLD.roomAt(Math.round(ac.x), Math.round(ac.y)) === id).length;

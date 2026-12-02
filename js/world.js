@@ -1,71 +1,131 @@
 /* ===========================================================
-   world.js — a planta do escritório
-   Grade 48 x 34.  Quatro salas fechadas + circulação.
+   world.js — a planta do GFI HQ Unificado
+   Grade 108 x 63.  Campus em grade 3x3 (9 salas fechadas) +
+   corredores em cruz + lobby/recepção na faixa leste.
    =========================================================== */
 const WORLD = (() => {
 
-  const W = 48, H = 34;
+  const W = 108, H = 63;
 
   const VOID = 0, FLOOR = 1, WALL = 2, DOOR = 3;
 
-  /* ---------- paleta ---------- */
+  /* ---------- paleta ----------
+     Escritório sóbrio: branco, preto e madeira — nada de neon. O "RGB" das
+     paredes agora é sempre cinza/branco (ISO.hsl satura pouco de propósito);
+     o contraste vem da estrutura preta contra parede e piso claros.        */
   const C = {
-    fire1: '#7c6cff', fire2: '#9d8cff', fire3: '#f59e0b',
-    volt1: '#38bdf8', volt2: '#2563eb',
-    dark:  '#0b0d15', wall: '#1b2033', wallTop: '#2a3149'
+    wood:  '#8a6240', woodDk: '#6b4a30',
+    frame: '#1c1d20', guide: '#d7d9dd',
+    dark:  '#f5f6f8', wall: '#e4e6ea', wallTop: '#f2f3f5'
   };
 
-  /* ---------- salas ---------- */
+  /** departamentos reais (cada um é a antiga "sala de serviço", repetida) */
+  const DEPT_IDS = ['fiscal', 'pessoal', 'societario', 'contabil', 'planejamento', 'relacionamento'];
+
+  /* ---------- salas ----------
+     3 colunas (30 de largura cada) x 3 linhas (19 de altura cada),
+     com ruas de 3 tiles entre elas — mesma proporção da planta original,
+     só repetida numa grade maior. Colunas: col1 bx=0, col2 bx=33, col3 bx=66.
+     Linhas: linha1 by=0, linha2 by=22, linha3 by=44.                       */
   const ROOMS = {
     diretoria: {
       id: 'diretoria', name: 'DIRETORIA', short: 'Diretoria',
-      bx: 0, by: 0, bw: 15, bh: 19,
-      x1: 1, y1: 1, x2: 13, y2: 17,
-      accent: C.fire1,
-      floorA: '#241a24', floorB: '#2c2030',
-      desc: 'Sua sala. Vidro fumê, troféu, quadro de ideias e duas estações premium.'
+      bx: 0, by: 0, bw: 30, bh: 19,
+      x1: 1, y1: 1, x2: 28, y2: 17,
+      accent: C.woodDk,
+      floorA: '#f2ece0', floorB: '#e8ddc8',
+      desc: 'Sua sala. Piso de madeira, troféu, quadro de ideias e duas estações premium.'
     },
-    servico: {
-      id: 'servico', name: 'SALA DE SERVIÇO', short: 'Serviço',
-      bx: 18, by: 0, bw: 30, bh: 19,
-      x1: 19, y1: 1, x2: 46, y2: 17,
-      accent: C.volt1,
-      floorA: '#111725', floorB: '#151c2e',
-      desc: 'Área ampla de operação. 18 estações gamer com RGB — é aqui que o trabalho acontece.'
+    fiscal: {
+      id: 'fiscal', name: 'FISCAL & TRIBUTÁRIO', short: 'Fiscal',
+      bx: 33, by: 0, bw: 30, bh: 19,
+      x1: 34, y1: 1, x2: 61, y2: 17,
+      accent: '#2b2d31',
+      floorA: '#f4f5f7', floorB: '#e8eaed',
+      desc: 'Apuração de impostos, SPED e conferência de guias — o motor fiscal da GFI.'
+    },
+    planejamento: {
+      id: 'planejamento', name: 'PLANEJAMENTO TRIBUTÁRIO & CONSULTORIA', short: 'Planejamento',
+      bx: 66, by: 0, bw: 30, bh: 19,
+      x1: 67, y1: 1, x2: 94, y2: 17,
+      accent: '#44474c',
+      floorA: '#f4f5f7', floorB: '#e8eaed',
+      desc: 'Regime tributário, recuperação de créditos e reforma CBS/IBS — onde a estratégia nasce.'
+    },
+    societario: {
+      id: 'societario', name: 'SOCIETÁRIO & JURÍDICO', short: 'Societário',
+      bx: 0, by: 22, bw: 30, bh: 19,
+      x1: 1, y1: 23, x2: 28, y2: 39,
+      accent: '#3b3e43',
+      floorA: '#f4f5f7', floorB: '#e8eaed',
+      desc: 'Abertura, alteração e baixa de empresas, due diligence e resposta a fiscalização.'
+    },
+    pessoal: {
+      id: 'pessoal', name: 'DEPARTAMENTO PESSOAL — RH & FOLHA', short: 'Pessoal',
+      bx: 33, by: 22, bw: 30, bh: 19,
+      x1: 34, y1: 23, x2: 61, y2: 39,
+      accent: '#55585d',
+      floorA: '#f4f5f7', floorB: '#e8eaed',
+      desc: 'Folha, admissão, férias, 13º e eSocial — quem cuida de cada colaborador do cliente.'
+    },
+    contabil: {
+      id: 'contabil', name: 'CONTÁBIL & FECHAMENTO', short: 'Contábil',
+      bx: 66, by: 22, bw: 30, bh: 19,
+      x1: 67, y1: 23, x2: 94, y2: 39,
+      accent: '#2b2d31',
+      floorA: '#f4f5f7', floorB: '#e8eaed',
+      desc: 'Fechamento mensal, conciliações, balancete e plano de contas — o livro-caixa da casa.'
+    },
+    relacionamento: {
+      id: 'relacionamento', name: 'RELACIONAMENTO, COBRANÇA & FINANCEIRO', short: 'Relacionamento',
+      bx: 0, by: 44, bw: 30, bh: 19,
+      x1: 1, y1: 45, x2: 28, y2: 61,
+      accent: '#44474c',
+      floorA: '#f4f5f7', floorB: '#e8eaed',
+      desc: 'Fluxo de caixa, cobrança de honorários e o relacionamento do dia a dia com o cliente.'
     },
     lounge: {
-      id: 'lounge', name: 'JOGOS & DESCANSO', short: 'Lounge',
-      bx: 0, by: 22, bw: 30, bh: 12,
-      x1: 1, y1: 23, x2: 28, y2: 32,
-      accent: C.fire3,
-      floorA: '#1d1630', floorB: '#241b3a',
+      id: 'lounge', name: 'DESCANSO & LOUNGE', short: 'Lounge',
+      bx: 33, by: 44, bw: 30, bh: 19,
+      x1: 34, y1: 45, x2: 61, y2: 61,
+      accent: C.wood,
+      floorA: '#f3eee4', floorB: '#e8e0cf',
       desc: 'Sala fechada, separada da operação. Arcade, pebolim, sofás, TV e bar.'
     },
     reuniao: {
       id: 'reuniao', name: 'SALA DE REUNIÃO', short: 'Reunião',
-      bx: 32, by: 22, bw: 16, bh: 12,
-      x1: 33, y1: 23, x2: 46, y2: 32,
-      accent: '#a855f7',
-      floorA: '#14182a', floorB: '#191e34',
-      desc: 'Mesa de oito lugares e painel de LED. É aqui que os agentes se reúnem.'
+      bx: 66, by: 44, bw: 30, bh: 19,
+      x1: 67, y1: 45, x2: 94, y2: 61,
+      accent: '#2b2d31',
+      floorA: '#f2f3f5', floorB: '#e6e8eb',
+      desc: 'Mesa de oito lugares e painel de vidro. É aqui que os agentes se reúnem.'
     },
     corredor: {
       id: 'corredor', name: 'RECEPÇÃO & CIRCULAÇÃO', short: 'Corredor',
-      accent: '#64748b',
-      floorA: '#10131f', floorB: '#141827',
-      desc: 'Recepção, elevador e a circulação entre as salas.'
+      accent: '#6b6e73',
+      floorA: '#eff0f2', floorB: '#e3e5e8',
+      desc: 'Recepção, elevador e as ruas internas que ligam todos os departamentos.'
     }
   };
 
-  /* ---------- portas (x, y, orientação) ---------- */
+  /* ---------- portas (x, y, orientação) ----------
+     Uma porta de 2 tiles por sala, ligando-a à rua horizontal mais próxima.
+     As ruas (verticais em x30-32/x63-65, horizontais em y19-21/y41-43) já
+     se cruzam entre si, então uma porta por sala basta para a malha toda
+     ficar conectada — igual à sala de reunião da planta original, que só
+     tinha porta para um lado.                                              */
   const DOORS = [
-    { x: 14, y: 8,  o: 'v' }, { x: 14, y: 9,  o: 'v' },   // diretoria -> hall vertical
-    { x: 5,  y: 18, o: 'h' }, { x: 6,  y: 18, o: 'h' },   // diretoria -> corredor
-    { x: 18, y: 8,  o: 'v' }, { x: 18, y: 9,  o: 'v' },   // serviço  -> hall vertical
-    { x: 30, y: 18, o: 'h' }, { x: 31, y: 18, o: 'h' },   // serviço  -> corredor
-    { x: 13, y: 22, o: 'h' }, { x: 14, y: 22, o: 'h' },   // lounge   -> corredor
-    { x: 24, y: 22, o: 'h' }, { x: 25, y: 22, o: 'h' },   // lounge   -> corredor (2ª porta)
-    { x: 38, y: 22, o: 'h' }, { x: 39, y: 22, o: 'h' }    // reunião  -> corredor
+    { x: 14, y: 18, o: 'h' }, { x: 15, y: 18, o: 'h' },   // diretoria -> rua horizontal 1
+    { x: 47, y: 18, o: 'h' }, { x: 48, y: 18, o: 'h' },   // fiscal    -> rua horizontal 1
+    { x: 80, y: 18, o: 'h' }, { x: 81, y: 18, o: 'h' },   // planejamento -> rua horizontal 1
+
+    { x: 14, y: 22, o: 'h' }, { x: 15, y: 22, o: 'h' },   // societario -> rua horizontal 1
+    { x: 47, y: 22, o: 'h' }, { x: 48, y: 22, o: 'h' },   // pessoal    -> rua horizontal 1
+    { x: 80, y: 22, o: 'h' }, { x: 81, y: 22, o: 'h' },   // contabil   -> rua horizontal 1
+
+    { x: 14, y: 44, o: 'h' }, { x: 15, y: 44, o: 'h' },   // relacionamento -> rua horizontal 2
+    { x: 47, y: 44, o: 'h' }, { x: 48, y: 44, o: 'h' },   // lounge         -> rua horizontal 2
+    { x: 80, y: 44, o: 'h' }, { x: 81, y: 44, o: 'h' }    // reuniao        -> rua horizontal 2
   ];
 
   /* ---------- grade ---------- */
@@ -84,8 +144,6 @@ const WORLD = (() => {
     for (let x = 0; x < W; x++) { kind[idx(x, 0)] = WALL; kind[idx(x, H - 1)] = WALL; }
     for (let y = 0; y < H; y++) { kind[idx(0, y)] = WALL; kind[idx(W - 1, y)] = WALL; }
 
-    // faixa morta entre as salas de baixo e as de cima já é corredor (y 19..21)
-
     for (const r of Object.values(ROOMS)) {
       if (r.bw === undefined) continue;
       const x0 = r.bx, y0 = r.by, x1 = r.bx + r.bw - 1, y1 = r.by + r.bh - 1;
@@ -101,8 +159,8 @@ const WORLD = (() => {
 
     for (const d of DOORS) if (inside(d.x, d.y)) kind[idx(d.x, d.y)] = DOOR;
 
-    // elevador / entrada na parede leste do corredor
-    kind[idx(W - 1, 20)] = WALL;
+    // elevador / entrada na parede leste do lobby
+    kind[idx(W - 1, 31)] = WALL;
   }
   buildGrid();
 
@@ -131,13 +189,14 @@ const WORLD = (() => {
     return a === FLOOR || a === DOOR || b === FLOOR || b === DOOR;
   }
 
-  /* ---------- painéis nas paredes altas ---------- */
+  /* ---------- painéis nas paredes altas ----------
+     Todos na parede norte (y=0) ou oeste (x=0) externas — as únicas que
+     ficam inteiras (as do sul/leste viram parapeito de vidro).            */
   const SIGNS = [
-    { o: 'n', x: 20, y: 0,  len: 9,  kind: 'equipe'   },  // serviço: a equipe agora
-    { o: 'n', x: 30, y: 0,  len: 10, kind: 'nome'     },  // nome do escritório (config)
-    { o: 'n', x: 1,  y: 0,  len: 7,  kind: 'eventos'  },  // diretoria: próximos eventos
-    { o: 'w', x: 0,  y: 3,  len: 8,  kind: 'quadro'   },  // diretoria: quadro branco
-    { o: 'w', x: 0,  y: 24, len: 7,  kind: 'nome'     }   // lounge
+    { o: 'n', x: 36, y: 0,  len: 10, kind: 'equipe'   },  // fiscal: a equipe agora
+    { o: 'n', x: 88, y: 0,  len: 14, kind: 'nome'     },  // planejamento/lobby: nome do escritório
+    { o: 'n', x: 2,  y: 0,  len: 9,  kind: 'eventos'  },  // diretoria: próximos eventos
+    { o: 'w', x: 0,  y: 3,  len: 8,  kind: 'quadro'   }   // diretoria: quadro branco
   ];
 
   /* ===========================================================
@@ -164,9 +223,9 @@ const WORLD = (() => {
   }
 
   /* ---- chão ----
-     O piso é fixo: 1632 losangos por quadro era desperdício puro. Ele é
-     pintado uma vez num canvas próprio e depois só copiado; só o brilho
-     RGB refletido continua sendo calculado a cada quadro.                */
+     O piso é fixo: pintar losango por losango a cada quadro era desperdício
+     puro. Ele é pintado uma vez num canvas próprio e depois só copiado; só o
+     brilho RGB refletido continua sendo calculado a cada quadro.           */
   let pisoCache = null;
   function montaPiso() {
     const x0 = ISO.toScreen(0, H - 1).x - ISO.TW;
@@ -189,12 +248,16 @@ const WORLD = (() => {
         ISO.tile(c, x, y, col, 'rgba(255,255,255,.028)');
       }
     }
-    // faixa pintada no corredor (guia da recepção até as salas)
+    // faixas pintadas nas ruas internas (guia da recepção até os departamentos)
     c.save();
-    c.globalAlpha = .5;
-    for (let x = 2; x <= 45; x++) {
-      if (walkable(x, 20) && roomAt(x, 20) === 'corredor')
-        ISO.tile(c, x, 20, ISO.rgba(C.fire2, .1));
+    c.globalAlpha = .6;
+    for (const gy of [20, 42]) {
+      for (let x = 1; x <= W - 2; x++)
+        if (walkable(x, gy) && roomAt(x, gy) === 'corredor') ISO.tile(c, x, gy, ISO.rgba(C.guide, .5));
+    }
+    for (const gx of [31, 64]) {
+      for (let y = 1; y <= H - 2; y++)
+        if (walkable(gx, y) && roomAt(gx, y) === 'corredor') ISO.tile(c, gx, y, ISO.rgba(C.guide, .5));
     }
     c.restore();
     pisoCache = { cv, x: x0, y: y0 };
@@ -203,21 +266,7 @@ const WORLD = (() => {
   function drawFloor(ctx, t) {
     if (!pisoCache) montaPiso();
     ctx.drawImage(pisoCache.cv, pisoCache.x, pisoCache.y);
-
-    // brilho RGB refletido no piso da sala de serviço
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    for (let x = ROOMS.servico.x1; x <= ROOMS.servico.x2; x += 7) {
-      const p = ISO.toScreen(x, 1.5);
-      const hue = (t * 28 + x * 14) % 360;
-      ISO.glow(ctx, p.x, p.y, 120, ISO.hsl(hue, 90, 55), .07);
-    }
-    for (let x = ROOMS.lounge.x1; x <= ROOMS.lounge.x2; x += 8) {
-      const p = ISO.toScreen(x, 28);
-      const hue = (t * 44 + x * 26) % 360;
-      ISO.glow(ctx, p.x, p.y, 150, ISO.hsl(hue, 95, 58), .07);
-    }
-    ctx.restore();
+    void t;
   }
 
   /* ---- rótulo flutuante de cada sala ---- */
@@ -232,10 +281,10 @@ const WORLD = (() => {
       ctx.fillText(r.name, p.x, p.y);
       ctx.restore();
     };
-    put(ROOMS.diretoria, 7, 15.4);
-    put(ROOMS.servico, 33, 16.2);
-    put(ROOMS.lounge, 14.5, 31.6);
-    put(ROOMS.reuniao, 40, 31.4);
+    for (const r of Object.values(ROOMS)) {
+      if (r.bw === undefined) continue;   // corredor não tem um centro próprio
+      put(r, (r.x1 + r.x2) / 2, (r.y1 + r.y2) / 2 + 0.4);
+    }
   }
 
   const cacheGrad = new Map();
@@ -276,29 +325,22 @@ const WORLD = (() => {
       }
       ISO.quad(ctx, f.pts, g);
 
-      // rodapé com fita de LED
+      // rodapé preto — acabamento de alumínio escuro, não neon
       if (rgbOn) {
-        const hue = (t * 34 + (x + y) * 11) % 360;
-        const neon = ISO.hsl(hue, 92, 58);
-        const y0 = f.pts[3].y, y1 = f.pts[0].y;
         const strip = [
           f.pts[3], f.pts[2],
           { x: f.pts[2].x, y: f.pts[2].y - 5 },
           { x: f.pts[3].x, y: f.pts[3].y - 5 }
         ];
-        ctx.save();
-        ctx.globalCompositeOperation = 'lighter';
-        ISO.quad(ctx, strip, ISO.rgba(neon, .55));
-        ctx.restore();
-        void y0; void y1;
+        ISO.quad(ctx, strip, ISO.rgba(C.frame, .85));
       }
     }
 
     // topo
-    ISO.plane(ctx, x, y, 1, 1, h, occ ? ISO.rgba('#8fa4d8', .28) : C.wallTop);
+    ISO.plane(ctx, x, y, 1, 1, h, occ ? ISO.rgba('#cfd2d8', .4) : C.wallTop);
 
     if (occ && detalhe) {
-      // vidro fumê acima do parapeito
+      // vidro fumê (cinza neutro) acima do parapeito
       for (const f of faces) {
         const top = [
           P(f.o === 'n' ? x : x + 1, f.o === 'n' ? y + 1 : y,     WALL_H),
@@ -306,22 +348,15 @@ const WORLD = (() => {
           P(x + 1, y + 1, h),
           P(f.o === 'n' ? x : x + 1, f.o === 'n' ? y + 1 : y,     h)
         ];
-        ISO.quad(ctx, top, ISO.rgba('#9fc4ff', .085));
-        ISO.quad(ctx, top, null, ISO.rgba('#bcd8ff', .12));
+        ISO.quad(ctx, top, ISO.rgba('#d7dade', .16));
+        ISO.quad(ctx, top, null, ISO.rgba(C.frame, .14));
       }
-      ISO.plane(ctx, x, y, 1, 1, WALL_H, ISO.rgba(room.accent, rgbOn ? .30 : .12));
+      ISO.plane(ctx, x, y, 1, 1, WALL_H, ISO.rgba(room.accent, rgbOn ? .10 : .05));
     }
 
-    // trilho de LED no topo da parede — é a cara do lugar, nunca some
+    // moldura preta no topo da parede — vidro com caixilho escuro, não neon
     if (rgbOn) {
-      const hue = (t * 34 + (x + y) * 11) % 360;
-      const neon = ISO.hsl(hue, 95, 60);
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      // a fita já brilha sozinha; um glow radial por tile custava mais
-      // área pintada que a tela inteira, várias vezes por quadro
-      ISO.plane(ctx, x + .02, y + .02, .96, .96, WALL_H + 2, ISO.rgba(neon, .6));
-      ctx.restore();
+      ISO.plane(ctx, x + .02, y + .02, .96, .96, WALL_H + 1.5, ISO.rgba(C.frame, .9));
     }
 
     drawSignTile(ctx, x, y, t, rgbOn);
@@ -356,22 +391,16 @@ const WORLD = (() => {
   function drawDoorTile(ctx, x, y, t) {
     const d = DOORS.find(d => d.x === x && d.y === y);
     if (!d) return;
-    const hue = (t * 34 + (x + y) * 11) % 360;
-    const neon = ISO.hsl(hue, 95, 60);
     const P = ISO.toScreen;
     const h = 96;
 
-    // batentes laterais
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
+    // batente preto — moldura de porta de vidro, sem neon
     if (d.o === 'h') {
-      ISO.quad(ctx, [P(x, y+1, h), P(x+1, y+1, h), P(x+1, y+1, h-4), P(x, y+1, h-4)], ISO.rgba(neon, .65));
+      ISO.quad(ctx, [P(x, y+1, h), P(x+1, y+1, h), P(x+1, y+1, h-4), P(x, y+1, h-4)], ISO.rgba(C.frame, .85));
     } else {
-      ISO.quad(ctx, [P(x+1, y, h), P(x+1, y+1, h), P(x+1, y+1, h-4), P(x+1, y, h-4)], ISO.rgba(neon, .65));
+      ISO.quad(ctx, [P(x+1, y, h), P(x+1, y+1, h), P(x+1, y+1, h-4), P(x+1, y, h-4)], ISO.rgba(C.frame, .85));
     }
-    const c = ISO.toScreen(x + .5, y + .5, 30);
-    ISO.glow(ctx, c.x, c.y, 62, neon, .18);
-    ctx.restore();
+    void t;
   }
 
   /** profundidade do painel, para ele entrar na ordenação junto com
@@ -385,9 +414,9 @@ const WORLD = (() => {
   function pintaPlaca(c, s, len, t, rgbOn) {
     if (s.kind === 'nome') {
       const padY = 16, hgt = 62;
-      c.fillStyle = 'rgba(4,5,10,.62)';
+      c.fillStyle = 'rgba(23,24,28,.92)';
       ISO.rrect(c, 6, padY, len - 12, hgt, 8); c.fill();
-      c.strokeStyle = 'rgba(255,255,255,.07)'; c.lineWidth = 1; c.stroke();
+      c.strokeStyle = 'rgba(255,255,255,.1)'; c.lineWidth = 1; c.stroke();
       signNome(c, len, padY, hgt, rgbOn);
     }
     else if (s.kind === 'equipe')  signEquipe(c, len, t, rgbOn);
@@ -428,16 +457,16 @@ const WORLD = (() => {
   /* ---- painel da equipe: quem está trabalhando agora ---- */
   function signEquipe(c, len, t, rgbOn) {
     const x0 = 8, y0 = 12, w = len - 16, h = 84;
-    c.fillStyle = 'rgba(5,7,13,.88)';
+    c.fillStyle = 'rgba(255,255,255,.94)';
     ISO.rrect(c, x0, y0, w, h, 8); c.fill();
-    c.strokeStyle = 'rgba(56,189,248,.35)'; c.lineWidth = 1.4; c.stroke();
+    c.strokeStyle = 'rgba(20,22,26,.18)'; c.lineWidth = 1.4; c.stroke();
 
     c.textBaseline = 'middle'; c.textAlign = 'left';
     c.font = "700 11px 'Barlow Semi Condensed', sans-serif";
-    c.fillStyle = '#38bdf8'; c.letterSpacing = '2px';
+    c.fillStyle = '#17181c'; c.letterSpacing = '2px';
     c.fillText('EQUIPE AGORA', x0 + 12, y0 + 12);
     c.letterSpacing = '0px';
-    c.strokeStyle = 'rgba(255,255,255,.09)';
+    c.strokeStyle = 'rgba(20,22,26,.12)';
     c.beginPath(); c.moveTo(x0 + 10, y0 + 22); c.lineTo(x0 + w - 10, y0 + 22); c.stroke();
 
     const RO = (typeof ROSTER !== 'undefined') ? ROSTER : null;
@@ -445,29 +474,27 @@ const WORLD = (() => {
     const n = st => RO ? RO.count(st) : 0;
     const noAr = SI ? SI.todos().filter(s => s.estado === 'no ar' || s.estado === 'web').length : 0;
     const cels = [
-      { r: 'TRABALHANDO', v: String(n('trabalhando') + n('reuniao')), cor: '#23e08a' },
-      { r: 'DESCANSO',    v: String(n('descanso')),                   cor: '#c4b8ff' },
-      { r: 'OFFLINE',     v: String(n('offline')),                    cor: '#8b93ad' },
-      { r: 'SISTEMAS',    v: String(noAr),                            cor: '#38bdf8' }
+      { r: 'TRABALHANDO', v: String(n('trabalhando') + n('reuniao')), cor: '#17181c' },
+      { r: 'DESCANSO',    v: String(n('descanso')),                   cor: '#6b6e73' },
+      { r: 'OFFLINE',     v: String(n('offline')),                    cor: '#a8abb0' },
+      { r: 'SISTEMAS',    v: String(noAr),                            cor: '#17181c' }
     ];
     const cw = (w - 20) / cels.length;
     cels.forEach((cel, i) => {
       const cx = x0 + 10 + i * cw;
       if (i) {
-        c.strokeStyle = 'rgba(255,255,255,.07)';
+        c.strokeStyle = 'rgba(20,22,26,.1)';
         c.beginPath(); c.moveTo(cx - 2, y0 + 28); c.lineTo(cx - 2, y0 + h - 8); c.stroke();
       }
       c.textAlign = 'left';
       c.font = "600 8.5px 'Barlow Semi Condensed', sans-serif";
-      c.fillStyle = 'rgba(180,190,215,.75)';
+      c.fillStyle = 'rgba(40,42,48,.6)';
       c.fillText(cel.r, cx + 8, y0 + 36);
       c.font = "700 20px 'Barlow', sans-serif";
       c.fillStyle = cel.cor;
-      if (rgbOn) { c.shadowColor = ISO.rgba(cel.cor, .8); c.shadowBlur = 12; }
       c.fillText(cel.v, cx + 8, y0 + 56);
-      c.shadowBlur = 0;
       const amp = rgbOn ? (.45 + .55 * Math.abs(Math.sin(t * 1.1 + i))) : .7;
-      c.fillStyle = ISO.rgba(cel.cor, .5);
+      c.fillStyle = ISO.rgba(cel.cor, .45);
       c.fillRect(cx + 8, y0 + 66, (cw - 24) * amp, 2.5);
     });
   }
@@ -477,36 +504,35 @@ const WORLD = (() => {
     const evs = (typeof QUADRO !== 'undefined') ? QUADRO.eventos() : [];
     const x0 = 8, y0 = 12, w = len - 16, h = 84;
 
-    c.fillStyle = 'rgba(5,7,13,.9)';
+    c.fillStyle = 'rgba(255,255,255,.95)';
     ISO.rrect(c, x0, y0, w, h, 8); c.fill();
-    c.strokeStyle = 'rgba(56,189,248,.32)'; c.lineWidth = 1.4; c.stroke();
+    c.strokeStyle = 'rgba(20,22,26,.18)'; c.lineWidth = 1.4; c.stroke();
 
     c.textBaseline = 'middle'; c.textAlign = 'left';
     c.font = "700 11px 'Barlow Semi Condensed', sans-serif";
-    c.fillStyle = '#38bdf8'; c.letterSpacing = '2px';
-    if (rgbOn) { c.shadowColor = 'rgba(56,189,248,.7)'; c.shadowBlur = 10; }
+    c.fillStyle = '#17181c'; c.letterSpacing = '2px';
     c.fillText('PRÓXIMOS EVENTOS', x0 + 12, y0 + 13);
-    c.shadowBlur = 0; c.letterSpacing = '0px';
-    c.strokeStyle = 'rgba(255,255,255,.09)';
+    c.letterSpacing = '0px';
+    c.strokeStyle = 'rgba(20,22,26,.12)';
     c.beginPath(); c.moveTo(x0 + 10, y0 + 23); c.lineTo(x0 + w - 10, y0 + 23); c.stroke();
 
     if (!evs.length) {
       c.font = "600 10px 'Barlow Semi Condensed', sans-serif";
-      c.fillStyle = 'rgba(150,160,190,.6)';
+      c.fillStyle = 'rgba(70,74,82,.6)';
       c.fillText('nenhum evento marcado', x0 + 14, y0 + 42);
       return;
     }
     evs.slice(0, 4).forEach((e, i) => {
       const ry = y0 + 36 + i * 15;
       c.font = "700 10px 'Barlow', sans-serif";
-      c.fillStyle = '#c4b8ff';
+      c.fillStyle = '#17181c';
       c.fillText(e.data, x0 + 14, ry);
       c.font = "600 10px 'Barlow Semi Condensed', sans-serif";
-      c.fillStyle = '#e4e9f6';
+      c.fillStyle = '#3a3d42';
       c.fillText(e.nome, x0 + 58, ry);
       c.textAlign = 'right';
       c.font = "600 8.5px 'Barlow Semi Condensed', sans-serif";
-      c.fillStyle = 'rgba(56,189,248,.8)';
+      c.fillStyle = 'rgba(40,42,48,.7)';
       c.fillText(e.tipo, x0 + w - 14, ry);
       c.textAlign = 'left';
     });
@@ -533,13 +559,13 @@ const WORLD = (() => {
 
     c.textBaseline = 'middle'; c.textAlign = 'left';
     c.font = "700 11px 'Barlow Semi Condensed', sans-serif";
-    c.fillStyle = '#d8342a'; c.letterSpacing = '1.5px';
+    c.fillStyle = '#17181c'; c.letterSpacing = '1.5px';
     c.fillText('IDEIAS', x0 + 12, y0 + 14);
     c.letterSpacing = '0px';
     c.font = "600 8px 'Barlow Semi Condensed', sans-serif";
     c.fillStyle = 'rgba(70,80,100,.7)';
     c.fillText('botão 📌 Quadro', x0 + 58, y0 + 14);
-    c.strokeStyle = 'rgba(216,52,42,.5)'; c.lineWidth = 1.4;
+    c.strokeStyle = 'rgba(23,24,28,.35)'; c.lineWidth = 1.4;
     c.beginPath(); c.moveTo(x0 + 12, y0 + 22); c.lineTo(x0 + w - 14, y0 + 22); c.stroke();
 
     const cores = ['#1f5fd0', '#1f8a4c', '#d8342a', '#7b3fc4', '#0f7f92', '#b8620a'];
@@ -573,12 +599,12 @@ const WORLD = (() => {
     c.font = `700 ${tam}px 'Barlow', sans-serif`;
     while (tam > 10 && c.measureText(nome).width > len - 36) { tam--; c.font = `700 ${tam}px 'Barlow', sans-serif`; }
     c.fillStyle = '#ffffff';
-    if (rgbOn) { c.shadowColor = 'rgba(124,108,255,.8)'; c.shadowBlur = 14; }
+    if (rgbOn) { c.shadowColor = 'rgba(255,255,255,.55)'; c.shadowBlur = 10; }
     c.fillText(nome, cx, cy - 6);
     c.shadowBlur = 0;
     if (E.subtitulo) {
       c.font = `500 ${Math.min(10, len / 22)}px 'Barlow Semi Condensed', sans-serif`;
-      c.fillStyle = 'rgba(200,210,235,.6)'; c.letterSpacing = '2px';
+      c.fillStyle = 'rgba(210,212,218,.75)'; c.letterSpacing = '2px';
       c.fillText(String(E.subtitulo).toUpperCase().slice(0, 48), cx, cy + 16);
     }
     c.restore();
@@ -589,10 +615,10 @@ const WORLD = (() => {
   function drawDecals(ctx, t) { /* piso liso: sem logo pintado */ }
 
   /* ---------- pontos de interesse ---------- */
-  const SPAWN = { x: 45, y: 20 };          // elevador / recepção
+  const SPAWN = { x: W - 3, y: 31 };          // elevador / recepção, no lobby leste
 
   return {
-    W, H, VOID, FLOOR, WALL, DOOR, C,
+    W, H, VOID, FLOOR, WALL, DOOR, C, DEPT_IDS,
     ROOMS, DOORS, SPAWN, WALL_H, PARAPET,
     SIGNS, signDepth,
     kindAt, roomAt, isWall, walkable, setBlocked, wallOccludes,
