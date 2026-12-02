@@ -25,6 +25,10 @@ const CONFIG_ARQ = path.join(ROOT, 'data', 'config.json');
 const CONFIG_PADRAO = {
   nome: 'Escritório de Agentes', subtitulo: 'painel dos seus agentes de IA',
   dono: 'Você', empresa: '', porta: 4321,
+  // endereços extras que podem falar com o escritório, além de localhost/127.0.0.1 —
+  // é aqui que entra o nome ou IP do Tailscale, por exemplo. Nunca um "*": continua
+  // sendo uma lista fechada, só que com o seu endereço privado incluído.
+  acessoRemoto: [],
   reuniao: { automatica: false, dias: [1, 5], hora: 11, minuto: 0, duracaoMin: 30, modelo: 'sonnet',
              foco: '', meta: { descricao: '', alvo: 0, feito: 0, unidade: 'resultados', ate: '' } }
 };
@@ -34,9 +38,18 @@ function lerConfig() {
   const r = Object.assign({}, CONFIG_PADRAO, c);
   r.reuniao = Object.assign({}, CONFIG_PADRAO.reuniao, c.reuniao || {});
   r.reuniao.meta = Object.assign({}, CONFIG_PADRAO.reuniao.meta, (c.reuniao || {}).meta || {});
+  r.acessoRemoto = Array.isArray(c.acessoRemoto) ? c.acessoRemoto.filter(Boolean) : [];
   return r;
 }
 const PORT = Number(process.env.PORT) || Number(lerConfig().porta) || 4321;
+
+/* hosts extras liberados (ex.: o nome/IP do Tailscale) — lidos uma vez no
+   início; exigem reiniciar o escritório se você mudar o data/config.json */
+const HOSTS_EXTRA = lerConfig().acessoRemoto.map(h => h.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+const HOST_OK = new RegExp('^(localhost|127\\.0\\.0\\.1|\\[::1\\]' +
+  (HOSTS_EXTRA.length ? '|' + HOSTS_EXTRA.join('|') : '') + ')(:\\d+)?$', 'i');
+const ORIGIN_OK = new RegExp('^http://(localhost|127\\.0\\.0\\.1|\\[::1\\]' +
+  (HOSTS_EXTRA.length ? '|' + HOSTS_EXTRA.join('|') : '') + '):' + PORT + '$', 'i');
 
 const REGISTRO = path.join(ROOT, 'data', 'sistemas.json');
 // primeira vez: o registro nasce do exemplo, que já traz o agente de demonstração
@@ -679,12 +692,11 @@ const servidor = http.createServer(async (req, res) => {
      O Host barra DNS rebinding (um site cujo domínio aponta para 127.0.0.1);
      o Origin barra outro site aberto no navegador mandando POST para cá, o
      que bastaria para ligar ou cadastrar um sistema sem você saber. */
-  if (!/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(req.headers.host || '')) {
+  if (!HOST_OK.test(req.headers.host || '')) {
     res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' }).end('host não permitido');
     return;
   }
-  if (req.method !== 'GET' && req.headers.origin &&
-      !new RegExp('^http://(localhost|127\\.0\\.0\\.1|\\[::1\\]):' + PORT + '$', 'i').test(req.headers.origin)) {
+  if (req.method !== 'GET' && req.headers.origin && !ORIGIN_OK.test(req.headers.origin)) {
     return json(res, 403, { ok: false, motivo: 'origem não permitida' });
   }
 
@@ -984,7 +996,11 @@ async function conferirAgenda() {
 setInterval(() => { conferirAgenda().catch(() => { agendaOcupada = false; }); }, 60000);
 
 readotarVivos();   // reencontra o que ficou de pé do reinício anterior
-servidor.listen(PORT, '127.0.0.1', () => {
+// com acessoRemoto configurado, escuta em todas as interfaces — continua
+// fechado para quem não bater com HOST_OK (localhost ou o endereço do
+// Tailscale), só que agora alcançável de fora de 127.0.0.1 também
+const BIND = HOSTS_EXTRA.length ? '0.0.0.0' : '127.0.0.1';
+servidor.listen(PORT, BIND, () => {
   const n = Object.keys(lerRegistro()).length;
   console.log(`\n  ${lerConfig().nome.toUpperCase()} -> http://localhost:${PORT}`);
   console.log(`  ${n} sistemas no registro (data/sistemas.json)\n`);

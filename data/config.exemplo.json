@@ -6,8 +6,10 @@
   "dono": "Você",
   "empresa": "",
   "porta": 4321,
+  "acessoRemoto": [],
 
   "reuniao": {
+    "_leia2": "acessoRemoto: lista de hosts extras liberados a falar com o escritório, além de localhost/127.0.0.1 — por exemplo o nome ou IP do seu Tailscale (['minhamaquina.tailXXXX.ts.net', '100.x.x.x']). Com isso preenchido, o escritório passa a escutar em todas as interfaces (não só 127.0.0.1); deixe vazio para manter só nesta máquina.",
     "_leia": "automatica: false = só quando você clica em Reunir agora. Cada fala é uma chamada ao Claude e consome a cota do seu plano. dias: 0 = domingo ... 6 = sábado.",
     "automatica": false,
     "dias": [1, 5],
