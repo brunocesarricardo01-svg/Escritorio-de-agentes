@@ -74,6 +74,7 @@
       <button class="tab active" data-tab="equipe">Equipe</button>
       <button class="tab" data-tab="contratar">Contratar</button>
       <button class="tab" data-tab="salas">Salas</button>
+      <button class="tab" data-tab="hub">Hub</button>
     </nav>
 
     <!-- EQUIPE -->
@@ -122,6 +123,55 @@
         <button class="btn wide ghost" id="btn-import">⬆ Importar equipe</button>
         <button class="btn wide danger" id="btn-reset">↺ Restaurar padrão</button>
         <input type="file" id="file-import" accept="application/json" hidden>
+      </div>
+    </section>
+
+    <!-- HUB DE SERVIÇOS -->
+    <section class="tabpane" id="pane-hub">
+      <div class="panehead"><h2>Hub de Serviços Financeiros</h2></div>
+      <p class="hint">Os sistemas reais que o escritório atende, com os números do dia e acesso direto a cada painel.</p>
+
+      <div class="hcard">
+        <div class="top">
+          <div class="emo">🏬</div>
+          <div class="nm">Grupo Lunaro <span style="color:var(--txt-dim);font-weight:600">· Central de Lojas</span></div>
+          <span class="tag detectado">dados reais</span>
+        </div>
+        <p class="desc">Financeiro e RH das 4 lojas do grupo — receita por canal, conciliação bancária, DRE. Atualizado em 03/12/2026.</p>
+        <div class="roomcard" style="padding:0;border:none;background:none">
+          <div class="rmeta" style="margin:0 0 6px">Receita do mês por unidade</div>
+          <div class="bar"><i style="width:100%;background:#2563eb"></i></div>
+          <div class="rmeta">São Carlos — R$ 215 mil <span style="color:var(--txt-dim)">· fechado</span></div>
+          <div class="bar"><i style="width:24%;background:#22c55e"></i></div>
+          <div class="rmeta">Jaú — R$ 52,5 mil <span style="color:var(--txt-dim)">· fechado</span></div>
+          <div class="bar"><i style="width:9%;background:#f59e0b"></i></div>
+          <div class="rmeta">Araras — R$ 19,6 mil <span style="color:var(--warn)">· atualizado há 247 dias</span></div>
+          <div class="rmeta" style="margin-top:6px">Limeira — <span style="color:var(--txt-dim)">sem dado em ago/2026</span></div>
+        </div>
+        <div class="acts" style="margin-top:12px">
+          <a class="mini act" style="text-decoration:none;display:block" href="https://script.google.com/macros/s/AKfycbx4rJdGb84cmT7u4WvvFbP3YcBdTkN0jXQ9gntPU-zK32-ZkA12_wJFzR5Xj8nsI2JC/exec" target="_blank" rel="noopener">↗ Abrir painel ao vivo</a>
+        </div>
+      </div>
+
+      <div class="hcard">
+        <div class="top">
+          <div class="emo">🧾</div>
+          <div class="nm">GFI BPO <span style="color:var(--txt-dim);font-weight:600">· Grupo Meridian</span></div>
+          <span class="tag sugerido">em reconstrução</span>
+        </div>
+        <p class="desc">Financeiro, RH e Fiscal das empresas atendidas pelo GFI. Versão atual em revisão — o novo formato está sendo testado no Grupo Lunaro.</p>
+        <div class="acts">
+          <a class="mini act" style="text-decoration:none;display:block" href="https://www.bruno-ricardo.com/" target="_blank" rel="noopener">↗ Abrir site</a>
+        </div>
+      </div>
+
+      <div class="hcard" style="opacity:.6">
+        <div class="top">
+          <div class="emo">🏋️</div>
+          <div class="nm">Vinko <span style="color:var(--txt-dim);font-weight:600">· app de treino</span></div>
+          <span class="tag sugerido">mapeando repositório</span>
+        </div>
+        <p class="desc">App de treinos vinkoapp.com.br — repositório e integração ainda em levantamento.</p>
       </div>
     </section>
   </aside>
