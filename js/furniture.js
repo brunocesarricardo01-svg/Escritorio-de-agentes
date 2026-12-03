@@ -9,225 +9,298 @@
    =========================================================== */
 const FURN = (() => {
 
-  const items = [];
-  const workSlots = [];
-  const restSlots = [];
-  const meetSlots = [];
-
   const TOP  = 28;          // tampo da mesa
   const S    = ISO.toScreen;
-  const add  = (o) => { items.push(o); return o; };
 
-  function block(x, y, w, d) {
-    for (let i = Math.floor(x); i < Math.ceil(x + w); i++)
-      for (let j = Math.floor(y); j < Math.ceil(y + d); j++)
-        WORLD.setBlocked(i, j, 1);
-  }
+  /** prefixo de id de mesa por departamento — tem que ser único por sala;
+      "sh-direcao"/"sh-discovery"/"sh-produto"/"sh-projetos" todos começam
+      com as mesmas 3 letras, então as 3 primeiras letras sozinhas colidiam
+      (toda sala "sh-..." gerava mesas "SH-01".."SH-12" repetidas, e a
+      reserva de mesa em app.js usa esse id como chave — colidia tudo).    */
+  const PREFIXO_MESA = {
+    fiscal: 'FIS', pessoal: 'PES', societario: 'SOC', contabil: 'CON',
+    planejamento: 'PLA', relacionamento: 'REL',
+    'sh-direcao': 'SHD1', 'sh-marketing': 'SHMK', 'sh-comercial': 'SHCM',
+    'sh-discovery': 'SHDC', 'sh-produto': 'SHPD', 'sh-engenharia': 'SHEN',
+    'sh-qa': 'SHQA', 'sh-plataforma': 'SHPL', 'sh-seguranca': 'SHSG',
+    'sh-projetos': 'SHPJ', 'sh-cs': 'SHCS'
+  };
 
-  /** cadeira no lugar do boneco, em duas camadas para ele sentar DENTRO dela.
-      A pegada acompanha a escala do boneco: se a cadeira ficasse menor que
-      ele, o corpo sobraria para fora do encosto.                          */
-  function cadeira(seat, tipo, hue) {
-    const L = 1.05 * AVATAR.SCALE;                   // lado da pegada, em tiles
-    const comum = { x: seat.x - L / 2, y: seat.y - L / 2, w: L, d: L,
-                    face: seat.facing, hue: hue || 200 };
-    // o boneco é desenhado em (seat.x + seat.y + 0.5)
-    add(Object.assign({ t: tipo, camada: 'tras',   dk: seat.x + seat.y - 0.25 }, comum));
-    return add(Object.assign({ t: tipo, camada: 'frente', dk: seat.x + seat.y + 0.75 }, comum));
+  /* ===========================================================
+     FÁBRICA — monta os móveis de UM andar: a grade de mesas por
+     departamento (genérica) + o que for especial daquele andar
+     (diretoria/lounge/reunião/lobby no térreo; lounge/reunião/lobby
+     próprios na Software House).
+     =========================================================== */
+  function construirAndar(world, montarEspeciais) {
+    const items = [], workSlots = [], restSlots = [], meetSlots = [];
+    const add = (o) => { items.push(o); return o; };
+
+    function block(x, y, w, d) {
+      for (let i = Math.floor(x); i < Math.ceil(x + w); i++)
+        for (let j = Math.floor(y); j < Math.ceil(y + d); j++)
+          world.setBlocked(i, j, 1);
+    }
+
+    /** cadeira no lugar do boneco, em duas camadas para ele sentar DENTRO dela. */
+    function cadeira(seat, tipo, hue) {
+      const L = 1.05 * AVATAR.SCALE;
+      const comum = { x: seat.x - L / 2, y: seat.y - L / 2, w: L, d: L,
+                      face: seat.facing, hue: hue || 200 };
+      add(Object.assign({ t: tipo, camada: 'tras',   dk: seat.x + seat.y - 0.25 }, comum));
+      return add(Object.assign({ t: tipo, camada: 'frente', dk: seat.x + seat.y + 0.75 }, comum));
+    }
+
+    /* ---------- SALAS DE DEPARTAMENTO: 12 estações cada ----------
+       Toda sala de setor usa a mesma grade de 6 colunas x 2 fileiras —
+       a mesma mesa gamer de sempre, repetida uma vez por departamento.
+       Departamento com menos de 12 agentes deixa mesa vaga ("vaga aberta"). */
+    function montaEstacoesDept(room, prefix) {
+      const COLS = [0, 4, 8, 12, 16, 20].map(o => room.x1 + 2 + o);
+      const ROWS = [
+        { y: room.y1 + 6,  face: 's' },
+        { y: room.y1 + 11, face: 'n' }
+      ];
+      let n = 0;
+      for (const r of ROWS) {
+        for (const x of COLS) {
+          n++;
+          const id = prefix + String(n).padStart(2, '0');
+          const hue = (n * 41 + room.by) % 360;
+          let deskY, seat;
+          if (r.face === 'n') { deskY = r.y;       seat = { x: x + 1.5, y: r.y + 2.0,  facing: 'n' }; }
+          else                { deskY = r.y + 1.9; seat = { x: x + 1.5, y: r.y + 1.20, facing: 's' }; }
+
+          const mesa = add({ t: 'deskGamer', id, x, y: deskY, w: 3, d: 1.3,
+                             face: r.face, busy: false, hue, sabor: n % 3 });
+          block(x, deskY, 3, 1.3);
+          cadeira(seat, 'chairGamer', hue);
+          workSlots.push({ id, room: room.id, label: 'Estação ' + id,
+                           x: seat.x, y: seat.y, facing: seat.facing, obj: mesa });
+        }
+      }
+    }
+
+    for (const id of world.DEPT_IDS)
+      montaEstacoesDept(world.ROOMS[id], PREFIXO_MESA[id] || id.slice(0, 3).toUpperCase());
+
+    montarEspeciais({ add, block, cadeira, world, workSlots, restSlots, meetSlots });
+
+    return { items, workSlots, restSlots, meetSlots };
   }
 
   /* ===========================================================
-     LAYOUT
+     TÉRREO — diretoria, lounge, sala de reunião e lobby, exatamente
+     como sempre foram (nada mudou aqui).
      =========================================================== */
+  function especiaisTerreo({ add, block, cadeira, world, workSlots, restSlots, meetSlots }) {
+    /* ---------- DIRETORIA ---------- */
+    const seatA = { x: 4.5, y: 4.0,  facing: 's' };
+    const mesaA = add({ t: 'deskBoss', id: 'DIR-1', x: 2.4, y: 4.7, w: 4.2, d: 1.6,
+                        face: 's', busy: false, hue: 8, controle: true });
+    block(2.4, 4.7, 4.2, 1.6);
+    cadeira(seatA, 'chairBoss');
+    workSlots.push({ id: 'DIR-1', room: 'diretoria', label: 'Mesa da diretoria 1',
+                     x: seatA.x, y: seatA.y, facing: 's', obj: mesaA, vip: true });
 
-  /* ---------- SALAS DE DEPARTAMENTO: 12 estações cada ----------
-     Toda sala de setor (fiscal, pessoal, societário, contábil,
-     planejamento, relacionamento) usa a mesma grade de 6 colunas x 2
-     fileiras — a mesma mesa gamer da antiga "sala de serviço", só que
-     repetida uma vez por departamento. Departamentos com menos de 12
-     agentes simplesmente deixam mesas vagas (efeito de "vaga aberta").  */
-  function montaEstacoesDept(room, prefix) {
-    const COLS = [0, 4, 8, 12, 16, 20].map(o => room.x1 + 2 + o);
-    const ROWS = [
-      { y: room.y1 + 6,  face: 's' },      // de frente: vemos o rosto, monitor de costas
-      { y: room.y1 + 11, face: 'n' }       // de costas: a tela aparece para nós
-    ];
-    let n = 0;
-    for (const r of ROWS) {
-      for (const x of COLS) {
-        n++;
-        const id = prefix + String(n).padStart(2, '0');
-        const hue = (n * 41 + room.by) % 360;
-        let deskY, seat;
-        if (r.face === 'n') { deskY = r.y;       seat = { x: x + 1.5, y: r.y + 2.0,  facing: 'n' }; }
-        else                { deskY = r.y + 1.9; seat = { x: x + 1.5, y: r.y + 1.20, facing: 's' }; }
+    const seatB = { x: 4.5, y: 11.0, facing: 's' };
+    const mesaB = add({ t: 'deskBoss', id: 'DIR-2', x: 2.4, y: 11.7, w: 4.2, d: 1.6,
+                        face: 's', busy: false, hue: 196, controle: true });
+    block(2.4, 11.7, 4.2, 1.6);
+    cadeira(seatB, 'chairBoss');
+    workSlots.push({ id: 'DIR-2', room: 'diretoria', label: 'Mesa da diretoria 2',
+                     x: seatB.x, y: seatB.y, facing: 's', obj: mesaB, vip: true });
 
-        const mesa = add({ t: 'deskGamer', id, x, y: deskY, w: 3, d: 1.3,
-                           face: r.face, busy: false, hue, sabor: n % 3 });
-        block(x, deskY, 3, 1.3);
-        cadeira(seat, 'chairGamer', hue);
-        workSlots.push({ id, room: room.id, label: 'Estação ' + id,
-                         x: seat.x, y: seat.y, facing: seat.facing, obj: mesa });
-      }
-    }
-  }
-  for (const id of WORLD.DEPT_IDS) montaEstacoesDept(WORLD.ROOMS[id], id.slice(0, 3).toUpperCase());
+    add({ t: 'rug',      x: 1.6, y: 7.0, w: 6, d: 3.4, c: '#3a3530' });
+    add({ t: 'sofa',     x: 9.0, y: 6.4, w: 1.6, d: 3.2, dir: 'w', c: '#2f2a26' });  block(9.0, 6.4, 1.6, 3.2);
+    add({ t: 'lowTable', x: 6.8, y: 7.6, w: 1.6, d: 1.6 });                          block(6.8, 7.6, 1.6, 1.6);
+    add({ t: 'trophy',   x: 11.2, y: 2.4 });                                        block(11.2, 2.4, 1.2, 1.2);
+    add({ t: 'plant',    x: 11.6, y: 15.4, k: 1 });                                 block(11.6, 15.4, 1, 1);
+    add({ t: 'plant',    x: 1.4,  y: 15.8, k: 0 });                                 block(1.4, 15.8, 1, 1);
+    add({ t: 'cooler',   x: 11.6, y: 8.6 });                                       block(11.6, 8.6, 1, 1);
 
+    add({ t: 'rug',   x: 15.8, y: 7.2, w: 10, d: 4.6, c: '#423c34' });
+    add({ t: 'sofa',  x: 24.4, y: 8.0, w: 1.6, d: 3.2, dir: 'e', c: '#332d28' });   block(24.4, 8.0, 1.6, 3.2);
+    add({ t: 'lowTable', x: 19.6, y: 8.6, w: 1.8, d: 1.8 });                       block(19.6, 8.6, 1.8, 1.8);
+    cadeira({ x: 18.2, y: 8.0,  facing: 'e' }, 'chairSimple');
+    cadeira({ x: 18.2, y: 10.4, facing: 'e' }, 'chairSimple');
+    add({ t: 'plant', x: 26.6, y: 2.4,  k: 0 }); block(26.6, 2.4, 1, 1);
+    add({ t: 'plant', x: 17.0, y: 14.6, k: 1 }); block(17.0, 14.6, 1, 1);
 
-  /* ---------- DIRETORIA ---------- */
-  const seatA = { x: 4.5, y: 4.0,  facing: 's' };
-  const mesaA = add({ t: 'deskBoss', id: 'DIR-1', x: 2.4, y: 4.7, w: 4.2, d: 1.6,
-                      face: 's', busy: false, hue: 8, controle: true });
-  block(2.4, 4.7, 4.2, 1.6);
-  cadeira(seatA, 'chairBoss');
-  workSlots.push({ id: 'DIR-1', room: 'diretoria', label: 'Mesa da diretoria 1',
-                   x: seatA.x, y: seatA.y, facing: 's', obj: mesaA, vip: true });
-
-  const seatB = { x: 4.5, y: 11.0, facing: 's' };
-  const mesaB = add({ t: 'deskBoss', id: 'DIR-2', x: 2.4, y: 11.7, w: 4.2, d: 1.6,
-                      face: 's', busy: false, hue: 196, controle: true });
-  block(2.4, 11.7, 4.2, 1.6);
-  cadeira(seatB, 'chairBoss');
-  workSlots.push({ id: 'DIR-2', room: 'diretoria', label: 'Mesa da diretoria 2',
-                   x: seatB.x, y: seatB.y, facing: 's', obj: mesaB, vip: true });
-
-  add({ t: 'rug',      x: 1.6, y: 7.0, w: 6, d: 3.4, c: '#3a3530' });
-  add({ t: 'sofa',     x: 9.0, y: 6.4, w: 1.6, d: 3.2, dir: 'w', c: '#2f2a26' });  block(9.0, 6.4, 1.6, 3.2);
-  add({ t: 'lowTable', x: 6.8, y: 7.6, w: 1.6, d: 1.6 });                          block(6.8, 7.6, 1.6, 1.6);
-  add({ t: 'trophy',   x: 11.2, y: 2.4 });                                        block(11.2, 2.4, 1.2, 1.2);
-  add({ t: 'plant',    x: 11.6, y: 15.4, k: 1 });                                 block(11.6, 15.4, 1, 1);
-  add({ t: 'plant',    x: 1.4,  y: 15.8, k: 0 });                                 block(1.4, 15.8, 1, 1);
-  add({ t: 'cooler',   x: 11.6, y: 8.6 });                                       block(11.6, 8.6, 1, 1);
-
-  /* canto de convivência: a sala ficou bem mais larga (30 em vez de 15) —
-     um segundo agrupamento de estar aproveita o espaço novo. */
-  add({ t: 'rug',   x: 15.8, y: 7.2, w: 10, d: 4.6, c: '#423c34' });
-  add({ t: 'sofa',  x: 24.4, y: 8.0, w: 1.6, d: 3.2, dir: 'e', c: '#332d28' });   block(24.4, 8.0, 1.6, 3.2);
-  add({ t: 'lowTable', x: 19.6, y: 8.6, w: 1.8, d: 1.8 });                       block(19.6, 8.6, 1.8, 1.8);
-  cadeira({ x: 18.2, y: 8.0,  facing: 'e' }, 'chairSimple');
-  cadeira({ x: 18.2, y: 10.4, facing: 'e' }, 'chairSimple');
-  add({ t: 'plant', x: 26.6, y: 2.4,  k: 0 }); block(26.6, 2.4, 1, 1);
-  add({ t: 'plant', x: 17.0, y: 14.6, k: 1 }); block(17.0, 14.6, 1, 1);
-
-  /* ---------- LOUNGE (deslocado para o novo lugar na grade) ---------- */
-  const LX = 33, LY = 22;   // deslocamento: antigo x1=1,y1=23 -> novo x1=34,y1=45
-  [2.2, 4.2, 6.2].forEach((x, i) => {
-    const o = add({ t: 'arcade', x: x + LX, y: 23.2 + LY, w: 1.5, d: 1.2, hue: [12, 190, 300][i] });
-    block(x + LX, 23.2 + LY, 1.5, 1.2);
-    restSlots.push({ id: 'ARC' + i, label: 'arcade', x: x + 0.75 + LX, y: 25.0 + LY, facing: 'n',
-                     act: 'jogando fliperama', obj: o });
-  });
-
-  const pool = add({ t: 'poolTable', x: 9.6 + LX, y: 25 + LY, w: 4.6, d: 2.6 });
-  block(9.6 + LX, 25 + LY, 4.6, 2.6);
-  restSlots.push({ id: 'POOL0', label: 'sinuca', x: 8.6 + LX,  y: 26.3 + LY, facing: 'e', act: 'na sinuca', obj: pool });
-  restSlots.push({ id: 'POOL1', label: 'sinuca', x: 15.0 + LX, y: 26.3 + LY, facing: 'w', act: 'na sinuca', obj: pool });
-  restSlots.push({ id: 'POOL2', label: 'sinuca', x: 11.9 + LX, y: 24.3 + LY, facing: 's', act: 'na sinuca', obj: pool });
-
-  const peb = add({ t: 'foosball', x: 9.8 + LX, y: 29.4 + LY, w: 4.2, d: 2 });
-  block(9.8 + LX, 29.4 + LY, 4.2, 2);
-  restSlots.push({ id: 'PEB0', label: 'pebolim', x: 8.6 + LX,  y: 30.4 + LY, facing: 'e', act: 'no pebolim', obj: peb });
-  restSlots.push({ id: 'PEB1', label: 'pebolim', x: 14.7 + LX, y: 30.4 + LY, facing: 'w', act: 'no pebolim', obj: peb });
-
-  add({ t: 'tvWall', x: 18.4 + LX, y: 23.15 + LY, w: 5, d: 0.5 });
-  const sofaL = add({ t: 'sofa', x: 18.6 + LX, y: 26.4 + LY, w: 4.6, d: 1.6, dir: 'n', c: '#36332e' });
-  block(18.6 + LX, 26.4 + LY, 4.6, 1.6);
-  ['SOF0', 'SOF1', 'SOF2'].forEach((id, i) =>
-    restSlots.push({ id, label: 'sofá', x: 19.7 + i * 1.4 + LX, y: 27.3 + LY, facing: 'n',
-                     sit: true, act: 'vendo TV', obj: sofaL }));
-  add({ t: 'rug', x: 18.2 + LX, y: 24.4 + LY, w: 5.4, d: 2, c: '#3a362e' });
-
-  [[25.2, 27.6, 24], [26.8, 29.4, 300], [24.4, 30.2, 160]].forEach((b, i) => {
-    const o = add({ t: 'beanbag', x: b[0] + LX, y: b[1] + LY, hue: b[2] });
-    block(b[0] + LX, b[1] + LY, 1.2, 1.2);
-    restSlots.push({ id: 'BAG' + i, label: 'puff', x: b[0] + 0.6 + LX, y: b[1] + 0.55 + LY,
-                     facing: 's', sit: true, act: 'jogando no celular', obj: o });
-  });
-
-  const bar = add({ t: 'bar', x: 2 + LX, y: 30.4 + LY, w: 5.4, d: 1.4 });
-  block(2 + LX, 30.4 + LY, 5.4, 1.4);
-  restSlots.push({ id: 'BAR0', label: 'bar', x: 3.0 + LX, y: 29.4 + LY, facing: 's', act: 'tomando um café', obj: bar });
-  restSlots.push({ id: 'BAR1', label: 'bar', x: 5.4 + LX, y: 29.4 + LY, facing: 's', act: 'tomando um café', obj: bar });
-
-  add({ t: 'vending',  x: 26.6 + LX, y: 23.2 + LY });  block(26.6 + LX, 23.2 + LY, 1.2, 1.2);
-  add({ t: 'plant', x: 16.6 + LX, y: 23.4 + LY, k: 1 }); block(16.6 + LX, 23.4 + LY, 1, 1);
-  add({ t: 'plant', x: 27.0 + LX, y: 31.2 + LY, k: 0 }); block(27.0 + LX, 31.2 + LY, 1, 1);
-  add({ t: 'neonSign', x: 15.4 + LX, y: 23.2 + LY, txt: 'GAME ZONE', hue: 300 });
-
-  // sala ficou mais funda (19 em vez de 12 de altura): mais um canto de descanso
-  [[3.4, 33.4, 40], [6.0, 34.6, 110]].forEach((b, i) => {
-    const o = add({ t: 'beanbag', x: b[0] + LX, y: b[1] + LY, hue: b[2] });
-    block(b[0] + LX, b[1] + LY, 1.2, 1.2);
-    restSlots.push({ id: 'BAG' + (3 + i), label: 'puff', x: b[0] + 0.6 + LX, y: b[1] + 0.55 + LY,
-                     facing: 's', sit: true, act: 'jogando no celular', obj: o });
-  });
-  add({ t: 'plant', x: 10.4 + LX, y: 34.6 + LY, k: 0 }); block(10.4 + LX, 34.6 + LY, 1, 1);
-  add({ t: 'plant', x: 22.4 + LX, y: 33.8 + LY, k: 1 }); block(22.4 + LX, 33.8 + LY, 1, 1);
-
-  /* ---------- SALA DE REUNIÃO (deslocada para o novo lugar) ---------- */
-  const RX = 34, RY = 22;   // deslocamento: antigo x1=33,y1=23 -> novo x1=67,y1=45
-  const mtable = add({ t: 'meetTable', x: 36 + RX, y: 26 + RY, w: 7, d: 3.2 });
-  block(36 + RX, 26 + RY, 7, 3.2);
-  [36.8, 38.8, 40.8].forEach((x, i) => {
-    const s = { id: 'MT' + i, x: x + RX, y: 25.2 + RY, facing: 's', sit: true, obj: mtable };
-    meetSlots.push(s); cadeira(s, 'chairSimple');
-  });
-  [36.8, 38.8, 40.8].forEach((x, i) => {
-    const s = { id: 'MB' + i, x: x + RX, y: 29.9 + RY, facing: 'n', sit: true, obj: mtable };
-    meetSlots.push(s); cadeira(s, 'chairSimple');
-  });
-  [{ id: 'ML', x: 35.2 + RX, y: 27.6 + RY, facing: 'e' }, { id: 'MR', x: 43.7 + RX, y: 27.6 + RY, facing: 'w' }]
-    .forEach(p => {
-      const s = Object.assign({ sit: true, obj: mtable }, p);
-      meetSlots.push(s); cadeira(s, 'chairSimple');
+    /* ---------- LOUNGE ---------- */
+    const LX = 33, LY = 22;
+    [2.2, 4.2, 6.2].forEach((x, i) => {
+      const o = add({ t: 'arcade', x: x + LX, y: 23.2 + LY, w: 1.5, d: 1.2, hue: [12, 190, 300][i] });
+      block(x + LX, 23.2 + LY, 1.5, 1.2);
+      restSlots.push({ id: 'ARC' + i, label: 'arcade', x: x + 0.75 + LX, y: 25.0 + LY, facing: 'n',
+                       act: 'jogando fliperama', obj: o });
     });
 
-  add({ t: 'tvWall', x: 37.5 + RX, y: 23.15 + RY, w: 4.6, d: 0.5, meeting: true });
-  add({ t: 'plant', x: 33.4 + RX, y: 31.2 + RY, k: 0 }); block(33.4 + RX, 31.2 + RY, 1, 1);
+    const pool = add({ t: 'poolTable', x: 9.6 + LX, y: 25 + LY, w: 4.6, d: 2.6 });
+    block(9.6 + LX, 25 + LY, 4.6, 2.6);
+    restSlots.push({ id: 'POOL0', label: 'sinuca', x: 8.6 + LX,  y: 26.3 + LY, facing: 'e', act: 'na sinuca', obj: pool });
+    restSlots.push({ id: 'POOL1', label: 'sinuca', x: 15.0 + LX, y: 26.3 + LY, facing: 'w', act: 'na sinuca', obj: pool });
+    restSlots.push({ id: 'POOL2', label: 'sinuca', x: 11.9 + LX, y: 24.3 + LY, facing: 's', act: 'na sinuca', obj: pool });
 
-  // sala ficou bem mais larga (30 em vez de 16): um huddle menor do lado
-  // direito, livre da mesa grande, pra reunião rápida de 2-3 pessoas
-  add({ t: 'lowTable', x: 85, y: 49, w: 1.8, d: 1.8 }); block(85, 49, 1.8, 1.8);
-  cadeira({ x: 83.3, y: 49.4, facing: 'e' }, 'chairSimple');
-  cadeira({ x: 87.7, y: 49.4, facing: 'w' }, 'chairSimple');
-  add({ t: 'plant', x: 69, y: 58, k: 1 }); block(69, 58, 1, 1);
-  add({ t: 'plant', x: 92, y: 58, k: 0 }); block(92, 58, 1, 1);
+    const peb = add({ t: 'foosball', x: 9.8 + LX, y: 29.4 + LY, w: 4.2, d: 2 });
+    block(9.8 + LX, 29.4 + LY, 4.2, 2);
+    restSlots.push({ id: 'PEB0', label: 'pebolim', x: 8.6 + LX,  y: 30.4 + LY, facing: 'e', act: 'no pebolim', obj: peb });
+    restSlots.push({ id: 'PEB1', label: 'pebolim', x: 14.7 + LX, y: 30.4 + LY, facing: 'w', act: 'no pebolim', obj: peb });
 
-  /* ---------- CORREDOR / LOBBY / RUAS INTERNAS ----------
-     O chão útil do lobby vai de x=96 (parede da coluna 3) a x=106 — x=107
-     é a própria parede externa, onde mora o elevador.                    */
-  const LOBX = 97;
-  add({ t: 'elevator',  x: WORLD.W - 1, y: 30.2, w: 1, d: 2 });
-  add({ t: 'reception', x: LOBX, y: 29.4, w: 2.6, d: 1 }); block(LOBX, 29.4, 2.6, 1);
-  const sofaLobby = add({ t: 'sofa', x: LOBX + 1, y: 25, w: 4, d: 1.6, dir: 'n', c: '#332d28' });
-  block(LOBX + 1, 25, 4, 1.6);
-  ['LOB0', 'LOB1'].forEach((id, i) =>
-    restSlots.push({ id, label: 'sofá da espera', x: LOBX + 2.1 + i * 1.4, y: 25.9, facing: 'n',
-                     sit: true, act: 'esperando na recepção', obj: sofaLobby }));
-  add({ t: 'rug', x: LOBX - 1, y: 24, w: 8, d: 5, c: '#3a362e' });
-  add({ t: 'plant', x: LOBX - 1, y: 21, k: 1 }); block(LOBX - 1, 21, 1, 1);
-  add({ t: 'plant', x: LOBX + 7, y: 21, k: 0 }); block(LOBX + 7, 21, 1, 1);
-  add({ t: 'plant', x: LOBX - 1, y: 38, k: 0 }); block(LOBX - 1, 38, 1, 1);
-  add({ t: 'vending', x: LOBX + 7, y: 38 }); block(LOBX + 7, 38, 1.2, 1.2);
+    add({ t: 'tvWall', x: 18.4 + LX, y: 23.15 + LY, w: 5, d: 0.5 });
+    const sofaL = add({ t: 'sofa', x: 18.6 + LX, y: 26.4 + LY, w: 4.6, d: 1.6, dir: 'n', c: '#36332e' });
+    block(18.6 + LX, 26.4 + LY, 4.6, 1.6);
+    ['SOF0', 'SOF1', 'SOF2'].forEach((id, i) =>
+      restSlots.push({ id, label: 'sofá', x: 19.7 + i * 1.4 + LX, y: 27.3 + LY, facing: 'n',
+                       sit: true, act: 'vendo TV', obj: sofaL }));
+    add({ t: 'rug', x: 18.2 + LX, y: 24.4 + LY, w: 5.4, d: 2, c: '#3a362e' });
 
-  // "servidores" da casa, na rua entre a diretoria e o societário
-  add({ t: 'rack', x: 8.4,  y: 19, label: 'DADOS',   hue: 190 }); block(8.4, 19, 1.2, 1);
-  add({ t: 'rack', x: 10.0, y: 19, label: 'AGENTES', hue: 20  }); block(10.0, 19, 1.2, 1);
-  add({ t: 'rack', x: 11.6, y: 19, label: 'CORE',    hue: 280 }); block(11.6, 19, 1.2, 1);
-  [2.2, 17.4, 26.4].forEach((x, i) => { add({ t: 'plant', x, y: 19, k: i % 2 }); block(x, 19, 1, 1); });
+    [[25.2, 27.6, 24], [26.8, 29.4, 300], [24.4, 30.2, 160]].forEach((b, i) => {
+      const o = add({ t: 'beanbag', x: b[0] + LX, y: b[1] + LY, hue: b[2] });
+      block(b[0] + LX, b[1] + LY, 1.2, 1.2);
+      restSlots.push({ id: 'BAG' + i, label: 'puff', x: b[0] + 0.6 + LX, y: b[1] + 0.55 + LY,
+                       facing: 's', sit: true, act: 'jogando no celular', obj: o });
+    });
 
-  // cabines de ligação (vidro fumê), nos cruzamentos das ruas internas —
-  // o toque "escritório de tech company" mais simples de fazer: duas peças
-  // já existentes (ISO.box/plane) numa cabine nova.
-  add({ t: 'phoneBooth', x: 30.5, y: 7,  hue: 200 });  block(30.5, 7, 1, 1);
-  add({ t: 'phoneBooth', x: 63.5, y: 29, hue: 320 });  block(63.5, 29, 1, 1);
-  add({ t: 'phoneBooth', x: 30.5, y: 51, hue: 150 });  block(30.5, 51, 1, 1);
+    const bar = add({ t: 'bar', x: 2 + LX, y: 30.4 + LY, w: 5.4, d: 1.4 });
+    block(2 + LX, 30.4 + LY, 5.4, 1.4);
+    restSlots.push({ id: 'BAR0', label: 'bar', x: 3.0 + LX, y: 29.4 + LY, facing: 's', act: 'tomando um café', obj: bar });
+    restSlots.push({ id: 'BAR1', label: 'bar', x: 5.4 + LX, y: 29.4 + LY, facing: 's', act: 'tomando um café', obj: bar });
 
-  // mais plantas espalhadas pelas ruas horizontais — biofilia, barato e
-  // eficaz pra dar ar de escritório cuidado em vez de corredor vazio
-  [[18, 41], [50, 41], [86, 41], [50, 20], [86, 20]].forEach(([x, y], i) => {
-    add({ t: 'plant', x, y, k: i % 2 }); block(x, y, 1, 1);
-  });
+    add({ t: 'vending',  x: 26.6 + LX, y: 23.2 + LY });  block(26.6 + LX, 23.2 + LY, 1.2, 1.2);
+    add({ t: 'plant', x: 16.6 + LX, y: 23.4 + LY, k: 1 }); block(16.6 + LX, 23.4 + LY, 1, 1);
+    add({ t: 'plant', x: 27.0 + LX, y: 31.2 + LY, k: 0 }); block(27.0 + LX, 31.2 + LY, 1, 1);
+    add({ t: 'neonSign', x: 15.4 + LX, y: 23.2 + LY, txt: 'GAME ZONE', hue: 300 });
+
+    [[3.4, 33.4, 40], [6.0, 34.6, 110]].forEach((b, i) => {
+      const o = add({ t: 'beanbag', x: b[0] + LX, y: b[1] + LY, hue: b[2] });
+      block(b[0] + LX, b[1] + LY, 1.2, 1.2);
+      restSlots.push({ id: 'BAG' + (3 + i), label: 'puff', x: b[0] + 0.6 + LX, y: b[1] + 0.55 + LY,
+                       facing: 's', sit: true, act: 'jogando no celular', obj: o });
+    });
+    add({ t: 'plant', x: 10.4 + LX, y: 34.6 + LY, k: 0 }); block(10.4 + LX, 34.6 + LY, 1, 1);
+    add({ t: 'plant', x: 22.4 + LX, y: 33.8 + LY, k: 1 }); block(22.4 + LX, 33.8 + LY, 1, 1);
+
+    /* ---------- SALA DE REUNIÃO ---------- */
+    const RX = 34, RY = 22;
+    const mtable = add({ t: 'meetTable', x: 36 + RX, y: 26 + RY, w: 7, d: 3.2 });
+    block(36 + RX, 26 + RY, 7, 3.2);
+    [36.8, 38.8, 40.8].forEach((x, i) => {
+      const s = { id: 'MT' + i, x: x + RX, y: 25.2 + RY, facing: 's', sit: true, obj: mtable };
+      meetSlots.push(s); cadeira(s, 'chairSimple');
+    });
+    [36.8, 38.8, 40.8].forEach((x, i) => {
+      const s = { id: 'MB' + i, x: x + RX, y: 29.9 + RY, facing: 'n', sit: true, obj: mtable };
+      meetSlots.push(s); cadeira(s, 'chairSimple');
+    });
+    [{ id: 'ML', x: 35.2 + RX, y: 27.6 + RY, facing: 'e' }, { id: 'MR', x: 43.7 + RX, y: 27.6 + RY, facing: 'w' }]
+      .forEach(p => {
+        const s = Object.assign({ sit: true, obj: mtable }, p);
+        meetSlots.push(s); cadeira(s, 'chairSimple');
+      });
+
+    add({ t: 'tvWall', x: 37.5 + RX, y: 23.15 + RY, w: 4.6, d: 0.5, meeting: true });
+    add({ t: 'plant', x: 33.4 + RX, y: 31.2 + RY, k: 0 }); block(33.4 + RX, 31.2 + RY, 1, 1);
+
+    add({ t: 'lowTable', x: 85, y: 49, w: 1.8, d: 1.8 }); block(85, 49, 1.8, 1.8);
+    cadeira({ x: 83.3, y: 49.4, facing: 'e' }, 'chairSimple');
+    cadeira({ x: 87.7, y: 49.4, facing: 'w' }, 'chairSimple');
+    add({ t: 'plant', x: 69, y: 58, k: 1 }); block(69, 58, 1, 1);
+    add({ t: 'plant', x: 92, y: 58, k: 0 }); block(92, 58, 1, 1);
+
+    /* ---------- CORREDOR / LOBBY / RUAS INTERNAS ---------- */
+    const LOBX = 97;
+    add({ t: 'elevator',  x: world.W - 1, y: 30.2, w: 1, d: 2 });
+    add({ t: 'reception', x: LOBX, y: 29.4, w: 2.6, d: 1 }); block(LOBX, 29.4, 2.6, 1);
+    const sofaLobby = add({ t: 'sofa', x: LOBX + 1, y: 25, w: 4, d: 1.6, dir: 'n', c: '#332d28' });
+    block(LOBX + 1, 25, 4, 1.6);
+    ['LOB0', 'LOB1'].forEach((id, i) =>
+      restSlots.push({ id, label: 'sofá da espera', x: LOBX + 2.1 + i * 1.4, y: 25.9, facing: 'n',
+                       sit: true, act: 'esperando na recepção', obj: sofaLobby }));
+    add({ t: 'rug', x: LOBX - 1, y: 24, w: 8, d: 5, c: '#3a362e' });
+    add({ t: 'plant', x: LOBX - 1, y: 21, k: 1 }); block(LOBX - 1, 21, 1, 1);
+    add({ t: 'plant', x: LOBX + 7, y: 21, k: 0 }); block(LOBX + 7, 21, 1, 1);
+    add({ t: 'plant', x: LOBX - 1, y: 38, k: 0 }); block(LOBX - 1, 38, 1, 1);
+    add({ t: 'vending', x: LOBX + 7, y: 38 }); block(LOBX + 7, 38, 1.2, 1.2);
+
+    add({ t: 'rack', x: 8.4,  y: 19, label: 'DADOS',   hue: 190 }); block(8.4, 19, 1.2, 1);
+    add({ t: 'rack', x: 10.0, y: 19, label: 'AGENTES', hue: 20  }); block(10.0, 19, 1.2, 1);
+    add({ t: 'rack', x: 11.6, y: 19, label: 'CORE',    hue: 280 }); block(11.6, 19, 1.2, 1);
+    [2.2, 17.4, 26.4].forEach((x, i) => { add({ t: 'plant', x, y: 19, k: i % 2 }); block(x, 19, 1, 1); });
+
+    add({ t: 'phoneBooth', x: 30.5, y: 7,  hue: 200 });  block(30.5, 7, 1, 1);
+    add({ t: 'phoneBooth', x: 63.5, y: 29, hue: 320 });  block(63.5, 29, 1, 1);
+    add({ t: 'phoneBooth', x: 30.5, y: 51, hue: 150 });  block(30.5, 51, 1, 1);
+
+    [[18, 41], [50, 41], [86, 41], [50, 20], [86, 20]].forEach(([x, y], i) => {
+      add({ t: 'plant', x, y, k: i % 2 }); block(x, y, 1, 1);
+    });
+  }
+
+  /* ===========================================================
+     SOFTWARE HOUSE — sala de reunião, lounge e lobby próprios deste
+     andar; bem mais simples que o térreo, mas funcionais.
+     =========================================================== */
+  function especiaisSH({ add, block, cadeira, world, restSlots, meetSlots }) {
+    /* ---------- SALA DE REUNIÃO (própria deste andar) ---------- */
+    const mtable = add({ t: 'meetTable', x: 70, y: 70, w: 7, d: 3.2 });
+    block(70, 70, 7, 3.2);
+    [70.8, 72.8, 74.8].forEach((x, i) => {
+      const s = { id: 'MT' + i, x, y: 69.2, facing: 's', sit: true, obj: mtable };
+      meetSlots.push(s); cadeira(s, 'chairSimple');
+    });
+    [70.8, 72.8, 74.8].forEach((x, i) => {
+      const s = { id: 'MB' + i, x, y: 73.9, facing: 'n', sit: true, obj: mtable };
+      meetSlots.push(s); cadeira(s, 'chairSimple');
+    });
+    [{ id: 'ML', x: 69.2, y: 71.6, facing: 'e' }, { id: 'MR', x: 77.7, y: 71.6, facing: 'w' }]
+      .forEach(p => {
+        const s = Object.assign({ sit: true, obj: mtable }, p);
+        meetSlots.push(s); cadeira(s, 'chairSimple');
+      });
+    add({ t: 'tvWall', x: 71.5, y: 67.15, w: 4.6, d: 0.5, meeting: true });
+    add({ t: 'plant', x: 68, y: 81, k: 0 }); block(68, 81, 1, 1);
+    add({ t: 'plant', x: 93, y: 81, k: 1 }); block(93, 81, 1, 1);
+
+    /* ---------- LOUNGE (próprio deste andar) ---------- */
+    add({ t: 'tvWall', x: 51.4, y: 89.15, w: 5, d: 0.5 });
+    const sofaL = add({ t: 'sofa', x: 51.6, y: 92.4, w: 4.6, d: 1.6, dir: 'n', c: '#36332e' });
+    block(51.6, 92.4, 4.6, 1.6);
+    ['SOF0', 'SOF1', 'SOF2'].forEach((id, i) =>
+      restSlots.push({ id, label: 'sofá', x: 52.7 + i * 1.4, y: 93.3, facing: 'n',
+                       sit: true, act: 'vendo TV', obj: sofaL }));
+    add({ t: 'rug', x: 51.2, y: 90.4, w: 5.4, d: 2, c: '#3a362e' });
+    [[58.2, 93.6, 24], [59.8, 95.4, 300]].forEach((b, i) => {
+      const o = add({ t: 'beanbag', x: b[0], y: b[1], hue: b[2] });
+      block(b[0], b[1], 1.2, 1.2);
+      restSlots.push({ id: 'BAG' + i, label: 'puff', x: b[0] + 0.6, y: b[1] + 0.55,
+                       facing: 's', sit: true, act: 'jogando no celular', obj: o });
+    });
+    add({ t: 'plant', x: 49.6, y: 89.4, k: 1 }); block(49.6, 89.4, 1, 1);
+    add({ t: 'plant', x: 60.0, y: 97.2, k: 0 }); block(60.0, 97.2, 1, 1);
+    add({ t: 'vending', x: 42, y: 101 }); block(42, 101, 1.2, 1.2);
+
+    /* ---------- CORREDOR / LOBBY ---------- */
+    const LOBX = 97;
+    add({ t: 'elevator',  x: world.W - 1, y: world.SPAWN.y - 0.8, w: 1, d: 2 });
+    add({ t: 'reception', x: LOBX, y: world.SPAWN.y - 1.6, w: 2.6, d: 1 }); block(LOBX, world.SPAWN.y - 1.6, 2.6, 1);
+    const sofaLobby = add({ t: 'sofa', x: LOBX + 1, y: world.SPAWN.y - 6, w: 4, d: 1.6, dir: 'n', c: '#332d28' });
+    block(LOBX + 1, world.SPAWN.y - 6, 4, 1.6);
+    ['LOB0', 'LOB1'].forEach((id, i) =>
+      restSlots.push({ id, label: 'sofá da espera', x: LOBX + 2.1 + i * 1.4, y: world.SPAWN.y - 5.1, facing: 'n',
+                       sit: true, act: 'esperando na recepção', obj: sofaLobby }));
+    add({ t: 'rug', x: LOBX - 1, y: world.SPAWN.y - 7, w: 8, d: 5, c: '#3a362e' });
+    add({ t: 'plant', x: LOBX - 1, y: world.SPAWN.y - 10, k: 1 }); block(LOBX - 1, world.SPAWN.y - 10, 1, 1);
+    add({ t: 'plant', x: LOBX + 7, y: world.SPAWN.y - 10, k: 0 }); block(LOBX + 7, world.SPAWN.y - 10, 1, 1);
+    add({ t: 'plant', x: LOBX - 1, y: world.SPAWN.y + 7, k: 0 }); block(LOBX - 1, world.SPAWN.y + 7, 1, 1);
+    add({ t: 'vending', x: LOBX + 7, y: world.SPAWN.y + 7 }); block(LOBX + 7, world.SPAWN.y + 7, 1.2, 1.2);
+
+    add({ t: 'phoneBooth', x: 30.5, y: 7,  hue: 200 }); block(30.5, 7, 1, 1);
+    add({ t: 'phoneBooth', x: 63.5, y: 51, hue: 150 }); block(63.5, 51, 1, 1);
+  }
+
+  const DADOS_TERREO = construirAndar(WORLD.ANDARES.terreo, especiaisTerreo);
+  const DADOS_SH     = construirAndar(WORLD.ANDARES.sh, especiaisSH);
 
   /* ===========================================================
      DESENHO
@@ -1001,5 +1074,16 @@ const FURN = (() => {
     ctx.restore();
   }
 
-  return { items, workSlots, restSlots, meetSlots, drawItem, depth, caneca, TOP };
+  const FURN_PUBLIC = Object.assign({}, DADOS_TERREO, {
+    drawItem, depth, caneca, TOP,
+    // os dois andares inteiros, pra quem precisa achar a mesa de um agente
+    // em QUALQUER andar (ex.: reservar estação), não só no que está na tela
+    TODOS: { terreo: DADOS_TERREO, sh: DADOS_SH },
+    trocarAndar(id) {
+      const novo = id === 'sh' ? DADOS_SH : DADOS_TERREO;
+      Object.assign(FURN_PUBLIC, novo);
+      return true;
+    }
+  });
+  return FURN_PUBLIC;
 })();

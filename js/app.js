@@ -25,14 +25,15 @@ function resize() {
 }
 window.addEventListener('resize', () => { resize(); });
 
-const BOUNDS = (() => {
+function computeBounds() {
   const minX = ISO.toScreen(0, WORLD.H - 1).x;
   const maxX = ISO.toScreen(WORLD.W - 1, 0).x + ISO.TW;
   const minY = ISO.toScreen(0, 0).y - WORLD.WALL_H;
   const maxY = ISO.toScreen(WORLD.W - 1, WORLD.H - 1).y + ISO.TH;
   return { minX, maxX, minY, maxY, w: maxX - minX, h: maxY - minY,
            cx: (minX + maxX) / 2, cy: (minY + maxY) / 2 };
-})();
+}
+let BOUNDS = computeBounds();
 
 function fit() {
   const z = Math.min(cw / BOUNDS.w, ch / BOUNDS.h) * 0.95;
@@ -64,8 +65,11 @@ const reserved = new Map();        // slotId -> actorId
 class Actor {
   constructor(agent) {
     this.a = agent;
-    this.x = WORLD.SPAWN.x;
-    this.y = WORLD.SPAWN.y;
+    // nasce no elevador do PRÓPRIO andar dele, não no andar que estiver em
+    // tela no momento em que o ator é criado (os dois podem ser diferentes).
+    const andar = WORLD.ANDARES[andarDoAgente(agent)] || WORLD.ANDARES.terreo;
+    this.x = andar.SPAWN.x;
+    this.y = andar.SPAWN.y;
     this.path = [];
     this.fine = null;              // último passo fracionário até a cadeira
     this.facing = 's';
@@ -339,24 +343,48 @@ const SHORT_ACT = {
    =========================================================== */
 const actors = new Map();
 
+/* ---------- andares ---------- */
+let ANDAR_ATUAL = 'terreo';
+const ANDAR_DO_DEPT = new Map([['diretoria', 'terreo']]);
+for (const d of WORLD.ANDARES.terreo.DEPT_IDS) ANDAR_DO_DEPT.set(d, 'terreo');
+for (const d of WORLD.ANDARES.sh.DEPT_IDS) ANDAR_DO_DEPT.set(d, 'sh');
+function andarDoAgente(ag) {
+  if (ag.boss) return 'terreo';
+  return ANDAR_DO_DEPT.get(ag.dept) || 'terreo';
+}
+/** acha a sala de um depto em qualquer um dos dois andares — usado onde a
+    lista tem que valer para a empresa toda, independente do andar em tela. */
+function salaDoDept(id) {
+  return WORLD.ANDARES.terreo.ROOMS[id] || WORLD.ANDARES.sh.ROOMS[id];
+}
+
 /** Cada agente recebe uma estação fixa e guarda esse número. Sem isso ele
     volta para a primeira mesa livre depois de qualquer saída e acaba no
     computador de outro. Mesa que sumiu do mapa ou que já é de alguém é
     trocada por outra livre. */
 function garanteEstacao() {
   // cada departamento tem o próprio pool de mesas; um agente só cai fora
-  // do seu setor se o setor dele já estiver lotado (sobra controlada)
-  const mesas = FURN.workSlots.filter(s => !s.vip).sort((a, b) => a.id < b.id ? -1 : 1);
+  // do seu setor se o setor dele já estiver lotado (sobra controlada).
+  // as mesas vêm dos DOIS andares — um agente precisa da estação dele
+  // mesmo quando o andar que a contém não é o que está em exibição agora.
+  const mesas = [...FURN.TODOS.terreo.workSlots, ...FURN.TODOS.sh.workSlots]
+    .filter(s => !s.vip).sort((a, b) => a.id < b.id ? -1 : 1);
   const porDept = new Map();
   for (const m of mesas) {
     if (!porDept.has(m.room)) porDept.set(m.room, []);
     porDept.get(m.room).push(m);
   }
+  const porId = new Map(mesas.map(m => [m.id, m]));
   const tomadas = new Set();
   let mudou = false;
   for (const ag of ROSTER.all()) {
     if (ag.boss) { if (ag.slotId) tomadas.add(ag.slotId); continue; }
-    const valida = ag.slotId && mesas.some(m => m.id === ag.slotId) && !tomadas.has(ag.slotId);
+    // válida só se a mesa existe, está livre E é do setor dele — senão uma
+    // mesa salva por engano (ex.: durante um bug de id duplicado entre
+    // salas) ficava "grudada" para sempre, já que só existir não bastava
+    // pra provar que era a mesa certa
+    const mesa = ag.slotId ? porId.get(ag.slotId) : null;
+    const valida = mesa && mesa.room === ag.dept && !tomadas.has(ag.slotId);
     if (valida) { tomadas.add(ag.slotId); continue; }
     const doDept = porDept.get(ag.dept) || [];
     const livre = doDept.find(m => !tomadas.has(m.id)) || mesas.find(m => !tomadas.has(m.id));
@@ -378,10 +406,10 @@ function syncActors() {
   for (const [id, ac] of actors) {
     if (!ids.has(id)) { ac.releaseSlot(); actors.delete(id); }
   }
-  // o dono fica na mesa da diretoria
+  // o dono fica na mesa da diretoria, que mora sempre no Térreo
   for (const ac of actors.values()) {
     if (ac.a.boss) {
-      const s = FURN.workSlots.find(s => s.id === ac.a.slotId);
+      const s = FURN.TODOS.terreo.workSlots.find(s => s.id === ac.a.slotId);
       if (s) ac.takeSlot(s);
     }
   }
@@ -406,15 +434,34 @@ function caixaMovel(o) {
   };
 }
 
-for (let y = 0; y < WORLD.H; y++) {
-  for (let x = 0; x < WORLD.W; x++) {
-    const k = WORLD.kindAt(x, y);
-    if (k === WORLD.WALL) staticDraw.push({ k: x + y + 1, t: 'wall', x, y, bb: caixaTile(x, y, WORLD.WALL_H + 14) });
-    else if (k === WORLD.DOOR) staticDraw.push({ k: x + y + 0.4, t: 'door', x, y, bb: caixaTile(x, y, 110) });
+function buildStaticDraw() {
+  staticDraw.length = 0;
+  for (let y = 0; y < WORLD.H; y++) {
+    for (let x = 0; x < WORLD.W; x++) {
+      const k = WORLD.kindAt(x, y);
+      if (k === WORLD.WALL) staticDraw.push({ k: x + y + 1, t: 'wall', x, y, bb: caixaTile(x, y, WORLD.WALL_H + 14) });
+      else if (k === WORLD.DOOR) staticDraw.push({ k: x + y + 0.4, t: 'door', x, y, bb: caixaTile(x, y, 110) });
+    }
   }
+  for (const o of FURN.items) staticDraw.push({ k: FURN.depth(o), t: 'furn', o, bb: caixaMovel(o) });
+  staticDraw.sort((a, b) => a.k - b.k);
 }
-for (const o of FURN.items) staticDraw.push({ k: FURN.depth(o), t: 'furn', o, bb: caixaMovel(o) });
-staticDraw.sort((a, b) => a.k - b.k);
+buildStaticDraw();
+
+function trocarAndar(id) {
+  if (ANDAR_ATUAL === id) return;
+  if (!WORLD.trocarAndar(id)) return;
+  FURN.trocarAndar(id);
+  ANDAR_ATUAL = id;
+  BOUNDS = computeBounds();
+  fit();
+  buildStaticDraw();
+  $('#fl-terreo').classList.toggle('on', id === 'terreo');
+  $('#fl-sh').classList.toggle('on', id === 'sh');
+  renderAll();
+}
+$('#fl-terreo').addEventListener('click', () => trocarAndar('terreo'));
+$('#fl-sh').addEventListener('click', () => trocarAndar('sh'));
 
 /* ===========================================================
    RENDER
@@ -431,9 +478,11 @@ function frame(now) {
   cam.z += (cam.tz - cam.z) * Math.min(1, dt * 9);
   const tDesenho = performance.now();
 
-  // ocupação das mesas para o brilho dos monitores
+  // ocupação das mesas para o brilho dos monitores — só o andar em tela
+  // é atualizado; o outro fica congelado até a gente voltar para ele.
   for (const o of FURN.items) if (o.busy !== undefined) o.busy = false;
   for (const ac of actors.values()) {
+    if (andarDoAgente(ac.a) !== ANDAR_ATUAL) continue;
     ac.update(dt);
     if (ac.slot && ac.slot.obj && ac.seated && ac.a.status === 'trabalhando' && ac.microBreak <= 0)
       ac.slot.obj.busy = true;
@@ -467,6 +516,7 @@ function frame(now) {
   const dyn = [];
   for (const ac of actors.values()) {
     if (ac.hidden) continue;
+    if (andarDoAgente(ac.a) !== ANDAR_ATUAL) continue;
     let k = ac.x + ac.y + 0.5;
     // sentado: desenha por cima do próprio móvel, senão a cadeira e o
     // monitor tapam o boneco (é o mesmo truque do Habbo)
@@ -596,12 +646,40 @@ function hover(e) {
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+/** o combo de setor é montado uma vez só, com todas as salas dos dois
+    andares — assim dá para filtrar a Equipe por setor sem trocar de andar. */
+let teamDeptBuilt = false;
+function buildTeamDeptSelect() {
+  if (teamDeptBuilt) return;
+  teamDeptBuilt = true;
+  const sel = $('#team-dept');
+  const grupos = [
+    { label: 'Térreo', depts: ['diretoria', ...WORLD.TERREO_DEPTS] },
+    { label: 'Software House', depts: WORLD.SH_DEPTS }
+  ];
+  for (const g of grupos) {
+    const og = document.createElement('optgroup');
+    og.label = g.label;
+    for (const id of g.depts) {
+      const r = salaDoDept(id);
+      const op = document.createElement('option');
+      op.value = id; op.textContent = r ? r.name : id;
+      og.appendChild(op);
+    }
+    sel.appendChild(og);
+  }
+  sel.addEventListener('change', renderTeam);
+}
+
 function renderTeam() {
+  buildTeamDeptSelect();
   const q = ($('#team-search').value || '').toLowerCase().trim();
+  const dept = $('#team-dept').value;
   const box = $('#team-list');
   const list = ROSTER.all().filter(a =>
-    !q || a.name.toLowerCase().includes(q) || a.role.toLowerCase().includes(q));
-  $('#team-count').textContent = ROSTER.all().length;
+    (!q || a.name.toLowerCase().includes(q) || a.role.toLowerCase().includes(q)) &&
+    (!dept || a.dept === dept || (dept === 'diretoria' && a.boss)));
+  $('#team-count').textContent = list.length;
   box.innerHTML = '';
 
   for (const a of list) {
@@ -665,11 +743,11 @@ function renderHire() {
     if (!porDept.has(d)) porDept.set(d, []);
     porDept.get(d).push(c);
   }
-  const ordem = ['diretoria', ...WORLD.DEPT_IDS];
+  const ordem = ['diretoria', ...WORLD.TERREO_DEPTS, ...WORLD.SH_DEPTS];
   for (const dept of ordem) {
     const grupo = porDept.get(dept);
     if (!grupo || !grupo.length) continue;
-    const r = WORLD.ROOMS[dept];
+    const r = salaDoDept(dept);
     const h = document.createElement('div');
     h.className = 'hire-section';
     h.innerHTML = `<span style="width:9px;height:9px;border-radius:3px;background:${r.accent};box-shadow:0 0 9px ${r.accent};display:inline-block;margin-right:7px"></span>${esc(r.name)}`;
@@ -697,8 +775,10 @@ function renderRooms() {
   const order = ['diretoria', ...WORLD.DEPT_IDS, 'lounge', 'reuniao', 'corredor'];
   for (const id of order) {
     const r = WORLD.ROOMS[id];
+    if (!r) continue;   // diretoria só existe no Térreo
     const inside = Array.from(actors.values()).filter(ac =>
-      !ac.hidden && WORLD.roomAt(Math.round(ac.x), Math.round(ac.y)) === id);
+      !ac.hidden && andarDoAgente(ac.a) === ANDAR_ATUAL &&
+      WORLD.roomAt(Math.round(ac.x), Math.round(ac.y)) === id);
     const emSala = (s) => WORLD.roomAt(Math.round(s.x), Math.round(s.y)) === id;
     const cap = id === 'diretoria' ? 2 : id === 'reuniao' ? FURN.meetSlots.length
               : id === 'lounge' ? FURN.restSlots.filter(emSala).length : id === 'corredor' ? 0
@@ -726,8 +806,10 @@ function renderStats() {
   const leg = $('#roomlegend');
   leg.innerHTML = ['diretoria', ...WORLD.DEPT_IDS, 'lounge', 'reuniao'].map(id => {
     const r = WORLD.ROOMS[id];
+    if (!r) return '';   // diretoria só existe no Térreo
     const n = Array.from(actors.values()).filter(ac =>
-      !ac.hidden && WORLD.roomAt(Math.round(ac.x), Math.round(ac.y)) === id).length;
+      !ac.hidden && andarDoAgente(ac.a) === ANDAR_ATUAL &&
+      WORLD.roomAt(Math.round(ac.x), Math.round(ac.y)) === id).length;
     return `<div class="rl"><span class="dot" style="background:${r.accent};color:${r.accent}"></span>${esc(r.short)} · ${n}</div>`;
   }).join('');
 }
@@ -776,8 +858,14 @@ function openAgent(id) {
         <p style="margin-top:6px;color:var(--alt-1);font-size:12px">${esc(ac ? ac.act : '')}</p>
       </div>
     </div>
+    ${a.level ? `<p class="level-badge">${esc(a.level)}</p>` : ''}
     ${a.brief ? `<p class="hint" style="margin-bottom:14px">${esc(a.brief)}</p>` : ''}
     ${a.path ? `<p class="hint" style="font-family:monospace;font-size:11px;margin-bottom:14px">${esc(a.path)}</p>` : ''}
+    ${a.entrega ? `<div class="ev-box"><div class="ev-title">O que entrega</div><div class="ev-txt">${esc(a.entrega)}</div></div>` : ''}
+    ${a.skills ? `<div class="skills">${a.skills.map(s => `<span class="skill">${esc(s)}</span>`).join('')}</div>` : ''}
+    ${a.stats ? `<div class="stats-block">${Object.entries(a.stats).map(([k, v]) => `
+      <div class="srow"><span class="slab">${esc(k)}</span><div class="sbar"><div class="sfill" style="width:${v}%"></div></div><span class="sval">${v}</span></div>`).join('')}</div>` : ''}
+    ${a.missions && a.missions.length ? `<div class="frow"><label>Missões</label><ul class="mission-list">${a.missions.map(m => `<li>${esc(m)}</li>`).join('')}</ul></div>` : ''}
 
     <div class="frow"><label>Nome exibido</label><input id="f-name" value="${esc(a.name)}"></div>
     <div class="frow"><label>Função</label><input id="f-role" value="${esc(a.role)}"></div>

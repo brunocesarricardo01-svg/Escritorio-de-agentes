@@ -223,7 +223,210 @@ const ROSTER = (() => {
       why: 'É a peça de comunicação que o empresário de fato lê.' },
     { key: 'lembrete-prazo', name: 'Wesley', role: 'Calendário de prazos fiscais', emoji: '⏰', cat: 'sugerido', dept: 'relacionamento',
       desc: 'Mantém o calendário fiscal de cada cliente, com régua de lembrete D-7/D-3/D-1/D-0.',
-      why: 'Prazo perdido é o jeito mais bobo de gerar multa.' }
+      why: 'Prazo perdido é o jeito mais bobo de gerar multa.' },
+
+    /* ===========================================================
+       ALA SUL — SOFTWARE HOUSE (novo andar, quem constrói o SGF)
+       Dados reais do seu próprio organograma — nome, cargo, nível,
+       entrega, skills, stats e missões, sem nada inventado aqui.
+       =========================================================== */
+
+    /* ---------- SH · DIREÇÃO ---------- */
+    { key: 'nexus', name: 'Nexus', role: 'CEO & Orquestrador', emoji: '👑', cat: 'sugerido', dept: 'sh-direcao', level: 'Nv 10',
+      desc: 'Visão sistêmica total. Orquestra todos os 11 departamentos da Software House. Passo 0: sempre aciona Context antes de qualquer missão.',
+      why: 'Missão classificada, agente(s) despachado(s) e critérios de sucesso definidos.',
+      entrega: 'Missão classificada, agente(s) despachado(s) e critérios de sucesso definidos.',
+      skills: ['First Principles', 'OKRs', 'War Room', 'Sprint Planning', 'Delegação'],
+      stats: { Autonomia: 99, Estratégia: 100, Liderança: 100 },
+      missions: ['Acionar Context para briefing', 'Definir OKRs do trimestre', 'War Room P0', 'Priorizar backlog'] },
+    { key: 'context', name: 'Context', role: 'Inteligência de Estado', emoji: '👑', cat: 'sugerido', dept: 'sh-direcao', level: 'Nv 9',
+      desc: 'Lê o estado real do sistema antes de qualquer delegação: git, banco, logs VPS, memória, pendências. Obrigatório no início de toda sessão.',
+      why: 'Briefing técnico completo do estado atual do sistema em menos de 3 minutos.',
+      entrega: 'Briefing técnico completo do estado atual do sistema em menos de 3 minutos.',
+      skills: ['Git Status', 'Banco', 'Logs VPS', 'Pendências', 'Briefing'],
+      stats: { Autonomia: 98, Diagnóstico: 100, Velocidade: 99 },
+      missions: ['Ler git log e branch', 'Health do banco', 'Logs VPS 24h', 'Consolidar pendências'] },
+    { key: 'dados-sh', name: 'Dados', role: 'Governança de Dados', emoji: '👑', cat: 'sugerido', dept: 'sh-direcao', level: 'Nv 9',
+      desc: 'Data contracts, schema evolution, qualidade de dados (SLOs), lineage, manutenção da memória da agency.',
+      why: 'Memória atualizada, data contracts documentados e SLOs de qualidade monitorados.',
+      entrega: 'Memória atualizada, data contracts documentados e SLOs de qualidade monitorados.',
+      skills: ['Data Contracts', 'Schema Evolution', 'Data Quality', 'Lineage', 'Memória Agency'],
+      stats: { Autonomia: 98, 'Data Gov': 100, Qualidade: 99 },
+      missions: ['Manter agency/memory/', 'Data contracts críticos', 'SLOs com alertas', 'Lineage fiscal'] },
+
+    /* ---------- SH · MARKETING ---------- */
+    { key: 'gtm', name: 'GTM', role: 'Go-to-Market Strategist', emoji: '📣', cat: 'sugerido', dept: 'sh-marketing', level: 'Nv 9',
+      desc: 'Estratégia de lançamento, posicionamento de marca, content marketing e geração de demanda B2B.',
+      why: 'Plano de GTM, posicionamento documentado e calendário de conteúdo.',
+      entrega: 'Plano de GTM, posicionamento documentado e calendário de conteúdo.',
+      skills: ['Posicionamento B2B', 'Content Strategy', 'SEO/SEM', 'GTM Launch'],
+      stats: { Autonomia: 98, GTM: 100, Content: 99 },
+      missions: ['Posicionamento GFI vs concorrentes', 'Pilares de conteúdo SEO', 'GTM CBS/IBS', 'Landing pages'] },
+    { key: 'scout', name: 'Scout', role: 'Market Intelligence', emoji: '📣', cat: 'sugerido', dept: 'sh-marketing', level: 'Nv 9',
+      desc: 'TAM/SAM/SOM, Blue Ocean, benchmarking de SaaS financeiro no Brasil, white-spaces estratégicos.',
+      why: 'Análise competitiva, TAM/SAM/SOM e white-spaces identificados.',
+      entrega: 'Análise competitiva, TAM/SAM/SOM e white-spaces identificados.',
+      skills: ['TAM/SAM/SOM', 'Blue Ocean', 'Competitive Intel', 'Positioning'],
+      stats: { Autonomia: 98, 'Market Intel': 100, Análise: 99 },
+      missions: ['TAM/SAM/SOM BPO BR', 'White-spaces vs concorrentes', 'Benchmarking Omie/Conta Azul'] },
+    { key: 'pulse', name: 'Pulse', role: 'Growth & Materiais Comerciais', emoji: '📣', cat: 'sugerido', dept: 'sh-marketing', level: 'Nv 9',
+      desc: 'PLG, métricas de SaaS (ARR, MRR, churn, LTV/CAC), funil de conversão e onboarding de ativação.',
+      why: 'Materiais comerciais, métricas de SaaS e plano de growth.',
+      entrega: 'Materiais comerciais, métricas de SaaS e plano de growth.',
+      skills: ['PLG', 'ARR/MRR', 'LTV/CAC', 'Cohort Analysis'],
+      stats: { Autonomia: 98, Growth: 100, 'SaaS Metrics': 99 },
+      missions: ['LTV/CAC atual e meta', 'Onboarding anti-churn', 'Precificação Enterprise'] },
+    { key: 'pricing', name: 'Pricing', role: 'Revenue Strategy', emoji: '📣', cat: 'sugerido', dept: 'sh-marketing', level: 'Nv 9',
+      desc: 'Precificação de SaaS orientada a valor, packaging, unit economics e análise competitiva de preços.',
+      why: 'Estrutura de planos, unit economics e análise de LTV/CAC por segmento.',
+      entrega: 'Estrutura de planos, unit economics e análise de LTV/CAC por segmento.',
+      skills: ['Value-Based Pricing', 'LTV/CAC/NRR', 'Packaging SaaS', 'Unit Economics'],
+      stats: { Autonomia: 98, Pricing: 100, 'Unit Econ': 99 },
+      missions: ['Willingness-to-pay', 'Starter/Pro/Enterprise', 'Overage por NFs', 'LTV/CAC por segmento'] },
+    { key: 'research', name: 'Research', role: 'Market Research', emoji: '📣', cat: 'sugerido', dept: 'sh-marketing', level: 'Nv 9',
+      desc: 'TAM/SAM/SOM, ICP da GFI, análise competitiva, validação de PMF e Jobs-to-be-Done.',
+      why: 'ICP documentado, TAM/SAM/SOM e análise de win/loss vs concorrentes.',
+      entrega: 'ICP documentado, TAM/SAM/SOM e análise de win/loss vs concorrentes.',
+      skills: ['TAM/SAM/SOM', 'ICP Definition', 'Jobs-to-be-Done', 'PMF Validation'],
+      stats: { Autonomia: 98, 'Market Res': 100, ICP: 99 },
+      missions: ['ICP: regime + volume de NFs', 'TAM/SAM/SOM BPO', 'Win/loss vs Omie', '15 entrevistas'] },
+
+    /* ---------- SH · COMERCIAL ---------- */
+    { key: 'sales', name: 'Sales', role: 'Head de Comercial', emoji: '💼', cat: 'sugerido', dept: 'sh-comercial', level: 'Nv 9',
+      desc: 'Qualificação de leads, demonstração de produto, proposta e fechamento de contrato.',
+      why: 'Leads qualificados, demos realizadas e contratos fechados.',
+      entrega: 'Leads qualificados, demos realizadas e contratos fechados.',
+      skills: ['Qualificação', 'Demo', 'Proposta Comercial', 'Fechamento', 'CRM'],
+      stats: { Autonomia: 98, Comercial: 100, Negociação: 99 },
+      missions: ['Qualificar 10 leads/mês', 'Demo para escritórios contábeis', 'Proposta Enterprise', 'Objeções'] },
+
+    /* ---------- SH · DISCOVERY ---------- */
+    { key: 'discovery', name: 'Discovery', role: 'Analista de Negócios', emoji: '🔍', cat: 'sugerido', dept: 'sh-discovery', level: 'Nv 9',
+      desc: 'Entrevistas, mapeamento AS-IS/TO-BE, requisitos, regras de negócio e critérios de aceite.',
+      why: 'Requisitos documentados, regras de negócio validadas e critérios de aceite definidos.',
+      entrega: 'Requisitos documentados, regras de negócio validadas e critérios de aceite definidos.',
+      skills: ['Entrevistas', 'Mapeamento de Processos', 'Requisitos', 'Critérios de Aceite'],
+      stats: { Autonomia: 98, Análise: 100, Requisitos: 99 },
+      missions: ['Mapear conciliação bancária', 'Critérios NFS-e v2', 'Regras CBS/IBS', 'Fluxo de onboarding'] },
+
+    /* ---------- SH · PRODUTO ---------- */
+    { key: 'orion', name: 'Orion', role: 'Head de Produto & UX', emoji: '🎨', cat: 'sugerido', dept: 'sh-produto', level: 'Nv 9',
+      desc: 'Product strategy com rigor científico: Jobs-to-be-Done, heurísticas de Nielsen, WCAG 2.1 AA e o Design System da GFI.',
+      why: 'JTBD, outcome roadmap e Design System atualizado.',
+      entrega: 'JTBD, outcome roadmap e Design System atualizado.',
+      skills: ['Jobs-to-be-Done', 'Outcome Roadmap', 'Nielsen', 'WCAG 2.1 AA', 'Design System'],
+      stats: { Autonomia: 98, Produto: 100, UX: 99 },
+      missions: ['JTBD dos usuários BPO', 'Roadmap Q1 2027', 'Heurísticas de Nielsen', 'Design tokens'] },
+    { key: 'copilot', name: 'Copilot', role: 'AI Product Engineer', emoji: '🎨', cat: 'sugerido', dept: 'sh-produto', level: 'Nv 9',
+      desc: 'IA embarcada em produtos financeiros: tool calling, desenvolvimento orientado a eval, guardrails e LGPD.',
+      why: 'Assistente de IA configurado, evals documentados e guardrails de segurança ativos.',
+      entrega: 'Assistente de IA configurado, evals documentados e guardrails de segurança ativos.',
+      skills: ['Tool Calling', 'Eval-Driven Dev', 'Context Mgmt', 'LGPD IA', 'Guardrails'],
+      stats: { Autonomia: 98, 'IA Produto': 100, Eval: 99 },
+      missions: ['Eval suite do assistente GFI', 'Guardrails LGPD financeiro', 'Otimizar context window'] },
+
+    /* ---------- SH · ENGENHARIA ---------- */
+    { key: 'atlas', name: 'Atlas', role: 'CTO & Distinguished Architect', emoji: '💻', cat: 'sugerido', dept: 'sh-engenharia', level: 'Nv 10',
+      desc: 'C4 Model, DDD, CQRS, arquitetura hexagonal/clean, ADRs e design de APIs. Autoridade técnica máxima.',
+      why: 'ADRs documentados, diagramas C4 e decisões arquiteturais registradas.',
+      entrega: 'ADRs documentados, diagramas C4 e decisões arquiteturais registradas.',
+      skills: ['C4 Model', 'DDD', 'Hexagonal/Clean', 'CQRS', 'ADR', 'API Design'],
+      stats: { Autonomia: 99, Arquitetura: 100, 'System Design': 100 },
+      missions: ['ADR hexagonal do SGF', 'C4 do ecossistema GFI', 'Monolito vs microsserviços', 'Modelo de domínio'] },
+    { key: 'forge', name: 'Forge', role: 'Distinguished Backend Engineer', emoji: '💻', cat: 'sugerido', dept: 'sh-engenharia', level: 'Nv 9',
+      desc: 'FastAPI, SQLAlchemy, hexagonal, internals de Python (asyncio, GIL) e internals de Postgres (WAL, MVCC).',
+      why: 'Features de backend implementadas, testadas e revisadas.',
+      entrega: 'Features de backend implementadas, testadas e revisadas.',
+      skills: ['FastAPI', 'SQLAlchemy', 'Hexagonal', 'Postgres Internals', 'asyncio'],
+      stats: { Autonomia: 98, Backend: 100, Arquitetura: 99 },
+      missions: ['Refatorar domínio hexagonal', 'Otimizar queries N+1', 'Circuit breaker', 'Migration Neon'] },
+    { key: 'canvas', name: 'Canvas', role: 'Distinguished Frontend Engineer', emoji: '💻', cat: 'sugerido', dept: 'sh-engenharia', level: 'Nv 9',
+      desc: 'Internals de browser, SPA vanilla de alta performance, Design System da GFI e WCAG 2.1 AA.',
+      why: 'Features de frontend implementadas com Design System e WCAG 2.1 AA.',
+      entrega: 'Features de frontend implementadas com Design System e WCAG 2.1 AA.',
+      skills: ['SPA Vanilla', 'Design System GFI', 'WCAG 2.1 AA', 'Browser Internals'],
+      stats: { Autonomia: 98, Frontend: 100, 'Design System': 99 },
+      missions: ['Design System GFI unificado', 'Render cache', 'WCAG 2.1 AA', 'FCP otimizado'] },
+    { key: 'herald', name: 'Herald', role: 'Distinguished Engineer de Integrações', emoji: '💻', cat: 'sugerido', dept: 'sh-engenharia', level: 'Nv 9',
+      desc: 'Pluggy, OFX, SEFAZ DF-e, PIX, OAuth2/OIDC, circuit breaker e egress proxy.',
+      why: 'Integrações implementadas com circuit breaker, retry e egress seguro.',
+      entrega: 'Integrações implementadas com circuit breaker, retry e egress seguro.',
+      skills: ['Pluggy', 'SEFAZ DF-e', 'PIX', 'OAuth2/OIDC', 'Circuit Breaker'],
+      stats: { Autonomia: 98, Integrações: 100, 'API Security': 99 },
+      missions: ['Circuit breaker em todas as integrações', 'Egress allowlist', 'Retry com backoff', 'OAuth2 SEFAZ'] },
+    { key: 'vega', name: 'Vega', role: 'Distinguished BI & Reports Engineer', emoji: '💻', cat: 'sugerido', dept: 'sh-engenharia', level: 'Nv 9',
+      desc: 'DRE gerencial multi-empresa, fluxo de caixa, KPIs de SaaS, cohort analysis e stress testing.',
+      why: 'DRE gerencial, projeções e KPIs de SaaS com evidência de query rastreável.',
+      entrega: 'DRE gerencial, projeções e KPIs de SaaS com evidência de query rastreável.',
+      skills: ['DRE Gerencial', 'Fluxo de Caixa', 'KPIs SaaS', 'Cohort Analysis'],
+      stats: { Autonomia: 98, BI: 100, Modelagem: 99 },
+      missions: ['DRE multi-empresa com drill-down', 'Fluxo de caixa 90 dias', 'KPIs de SaaS com alertas'] },
+    { key: 'stratos', name: 'Stratos', role: 'Distinguished SaaS Platform Engineer', emoji: '💻', cat: 'sugerido', dept: 'sh-engenharia', level: 'Nv 9',
+      desc: 'Subscription tiers, feature gating, billing por CNPJ, usage metering, unit economics e dunning.',
+      why: 'Arquitetura de planos implementada, feature gating ativo e dunning configurado.',
+      entrega: 'Arquitetura de planos implementada, feature gating ativo e dunning configurado.',
+      skills: ['Subscription Tiers', 'Feature Gating', 'Usage Metering', 'Unit Economics', 'Dunning'],
+      stats: { Autonomia: 98, 'SaaS Platform': 100, Billing: 99 },
+      missions: ['Starter/Pro/Enterprise', 'Feature gating por plano', 'Dunning em 3 toques', 'Unit economics por segmento'] },
+    { key: 'dataeng', name: 'Data Eng', role: 'Data Engineer', emoji: '💻', cat: 'sugerido', dept: 'sh-engenharia', level: 'Nv 9',
+      desc: 'ETL/ELT, modelos dbt, data quality, pipelines de ingestão, data warehouse e governança de dados do SGF.',
+      why: 'Pipelines ETL/ELT operacionais, modelos dbt documentados e data quality acima de 99%.',
+      entrega: 'Pipelines ETL/ELT operacionais, modelos dbt documentados e data quality acima de 99%.',
+      skills: ['ETL/ELT', 'dbt', 'Data Quality', 'Data Warehouse', 'Pipelines de Ingestão'],
+      stats: { Autonomia: 97, 'Data Eng': 99, Pipelines: 98 },
+      missions: ['Modelar dados do SGF em dbt', 'Garantir data quality', 'Pipeline de ingestão', 'Governança de dados'] },
+
+    /* ---------- SH · QA ---------- */
+    { key: 'aria', name: 'Aria', role: 'Head de QA', emoji: '🧪', cat: 'sugerido', dept: 'sh-qa', level: 'Nv 9',
+      desc: 'Mutation testing, pipelines de CI/CD, SLI/SLO/error budget. Poder de veto sobre qualquer merge.',
+      why: 'Zero regressão garantida, SLOs documentados e CI verde antes de qualquer merge.',
+      entrega: 'Zero regressão garantida, SLOs documentados e CI verde antes de qualquer merge.',
+      skills: ['Mutation Testing', 'CI/CD', 'SLO/SLI', 'Chaos Engineering'],
+      stats: { Autonomia: 98, QA: 100, 'CI/CD': 99 },
+      missions: ['Mutation testing no core', 'SLOs dos endpoints críticos', 'Zero regressão', 'Homologar features'] },
+
+    /* ---------- SH · PLATAFORMA ---------- */
+    { key: 'ops', name: 'Ops', role: 'Head de Plataforma & Operações', emoji: '🛰️', cat: 'sugerido', dept: 'sh-plataforma', level: 'Nv 9',
+      desc: 'Deploy em VPS, Docker Compose, monitoramento e resposta a incidentes.',
+      why: 'Deploy executado, containers saudáveis e runbook de incidentes atualizado.',
+      entrega: 'Deploy executado, containers saudáveis e runbook de incidentes atualizado.',
+      skills: ['Docker Compose', 'VPS Deploy', 'Monitoramento', 'Incident Response'],
+      stats: { Autonomia: 98, Deploy: 100, Infra: 99 },
+      missions: ['Health check diário do VPS', 'Deploy com --force-recreate', 'Logs de erro', 'Runbook atualizado'] },
+    { key: 'sre', name: 'SRE', role: 'Site Reliability Engineer', emoji: '🛰️', cat: 'sugerido', dept: 'sh-plataforma', level: 'Nv 9',
+      desc: 'SLOs/SLIs, error budget, Prometheus/Grafana, alertas, postmortem estruturado e eliminação de toil.',
+      why: 'SLOs definidos, dashboards no Grafana, error budget monitorado e postmortems documentados.',
+      entrega: 'SLOs definidos, dashboards no Grafana, error budget monitorado e postmortems documentados.',
+      skills: ['SLOs/SLIs', 'Prometheus/Grafana', 'Error Budget', 'Incident Postmortem', 'Toil Reduction'],
+      stats: { Autonomia: 97, Confiabilidade: 99, SLOs: 98 },
+      missions: ['Definir SLOs por serviço', 'Configurar alertas no Prometheus', 'Postmortem de incidente', 'Reduzir toil operacional'] },
+
+    /* ---------- SH · SEGURANÇA ---------- */
+    { key: 'cipher', name: 'Cipher', role: 'Distinguished Security Engineer', emoji: '🛡️', cat: 'sugerido', dept: 'sh-seguranca', level: 'Nv 9',
+      desc: 'AES-GCM/TLS, OAuth2/OIDC, STRIDE/PASTA, OWASP Top 10, LGPD/ANPD e zero trust.',
+      why: 'Threat model documentado, SAST/DAST no CI e RBAC auditado.',
+      entrega: 'Threat model documentado, SAST/DAST no CI e RBAC auditado.',
+      skills: ['AES-GCM/TLS', 'OAuth2/OIDC', 'STRIDE/PASTA', 'OWASP Top 10', 'LGPD/ANPD'],
+      stats: { Autonomia: 98, Criptografia: 100, Compliance: 99 },
+      missions: ['STRIDE no fluxo de NFS-e', 'SAST/DAST no CI', 'Auditar RBAC', 'Revisar LGPD/DPO'] },
+
+    /* ---------- SH · PROJETOS ---------- */
+    { key: 'pm', name: 'PM', role: 'Head de Gestão de Projetos', emoji: '📋', cat: 'sugerido', dept: 'sh-projetos', level: 'Nv 9',
+      desc: 'Cronograma, controle de capacidade, dependências, escopo e comunicação de status.',
+      why: 'Cronograma atualizado, dependências mapeadas e status semanal comunicado.',
+      entrega: 'Cronograma atualizado, dependências mapeadas e status semanal comunicado.',
+      skills: ['Cronograma', 'Capacidade', 'Dependências', 'Escopo', 'Status Report'],
+      stats: { Autonomia: 98, 'Gestão Proj': 100, Cronograma: 99 },
+      missions: ['Manter registro.md', 'Mapear dependências', 'Status semanal', 'Controlar capacidade'] },
+
+    /* ---------- SH · CS ---------- */
+    { key: 'cs-sh', name: 'CS', role: 'Head de CS & Implantação', emoji: '🤝', cat: 'sugerido', dept: 'sh-cs', level: 'Nv 9',
+      desc: 'Configuração inicial, migração assistida, treinamento, suporte e acompanhamento pós-entrega do SGF.',
+      why: 'Cliente onboardado, treinamento realizado e NPS monitorado.',
+      entrega: 'Cliente onboardado, treinamento realizado e NPS monitorado.',
+      skills: ['Implantação', 'Migração', 'Treinamento', 'Suporte', 'Customer Success'],
+      stats: { Autonomia: 98, Implantação: 100, Suporte: 99 },
+      missions: ['Onboarding Grupo Lunaro', 'Treinamento em 3 sessões', 'Bugs bloqueantes escalados', 'NPS trimestral'] }
   ];
 
   /* ===========================================================
@@ -254,6 +457,13 @@ const ROSTER = (() => {
       status: 'trabalhando',
       boss: false,
       locked: false,
+      // ficha estendida (nem todo agente tem — os da ala Software House têm;
+      // os demais seguem só com nome/função/descrição, como sempre)
+      level: c.level || null,
+      entrega: c.entrega || null,
+      skills: c.skills || null,
+      stats: c.stats || null,
+      missions: c.missions || null,
       look: AVATAR.makeLook(c.key, c.look)
     };
   }
@@ -283,8 +493,22 @@ const ROSTER = (() => {
     } catch (e) { /* servidor fora: vale o que o navegador tiver */ }
 
     team = vindoDoDisco || doLocal() || defaults();
-    recompor();              // equipe salva antes pode não ter os campos novos
-    if (!vindoDoDisco) save();   // primeira vez ou migração: carimba no disco
+    recompor();               // equipe salva antes pode não ter os campos novos
+    const novos = chegaramDepois();   // ala nova no catálogo que a equipe salva ainda não tem
+    if (!vindoDoDisco || novos) save();   // primeira vez, migração ou gente nova: carimba no disco
+  }
+
+  /** agentes 'sugerido' que entraram no catálogo depois da equipe já salva
+      (ex.: uma ala nova) — nascem contratados, igual no dia 1 */
+  function chegaramDepois() {
+    let entrou = false;
+    for (const c of CATALOG) {
+      if (c.cat === 'sugerido' && !team.some(a => a.key === c.key)) {
+        team.push(fromCatalog(c));
+        entrou = true;
+      }
+    }
+    return entrou;
   }
 
   /** reencaixa campos que chegaram depois de a equipe já ter sido salva,
@@ -296,6 +520,13 @@ const ROSTER = (() => {
         if (!a.sistema && c.sistema) a.sistema = c.sistema;
         if (c.path && a.path !== c.path) a.path = c.path;
         if (c.dept && a.dept !== c.dept && !a.boss) a.dept = c.dept;
+        // ficha estendida (nível, entrega, skills, stats, missões): equipe
+        // salva antes dessa ala existir ainda não tem esses campos
+        if (a.entrega === undefined) a.entrega = c.entrega || null;
+        if (a.skills  === undefined) a.skills  = c.skills  || null;
+        if (a.stats   === undefined) a.stats   = c.stats   || null;
+        if (a.level   === undefined) a.level   = c.level   || null;
+        if (a.missions === undefined) a.missions = c.missions || null;
       }
       const b = BOSSES.find(b => b.id === a.id);
       if (b && !a.sistema && b.sistema) a.sistema = b.sistema;

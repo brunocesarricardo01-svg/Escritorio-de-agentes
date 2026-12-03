@@ -50,6 +50,10 @@
     <canvas id="scene"></canvas>
 
     <div id="hud-left">
+      <div id="floorbox">
+        <button id="fl-terreo" class="flbtn on" title="Térreo — BPO">🏢 Térreo</button>
+        <button id="fl-sh" class="flbtn" title="1º andar — Software House">💻 Software House</button>
+      </div>
       <div class="roomlegend" id="roomlegend"></div>
     </div>
 
@@ -80,6 +84,7 @@
       </div>
       <div class="filterbar">
         <input id="team-search" type="search" placeholder="buscar funcionário…">
+        <select id="team-dept"><option value="">todos os setores</option></select>
         <button class="mini" id="btn-allwork" title="Todos ao trabalho">▶ todos</button>
         <button class="mini" id="btn-allrest" title="Todos ao descanso">⏸ pausa</button>
       </div>
