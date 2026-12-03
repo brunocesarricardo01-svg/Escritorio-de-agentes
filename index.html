@@ -137,16 +137,9 @@
           <div class="nm">Grupo Lunaro <span style="color:var(--txt-dim);font-weight:600">· Central de Lojas</span></div>
           <span class="tag detectado">dados reais</span>
         </div>
-        <p class="desc">Financeiro e RH das 4 lojas do grupo — receita por canal, conciliação bancária, DRE. Atualizado em 03/12/2026.</p>
-        <div class="roomcard" style="padding:0;border:none;background:none">
-          <div class="rmeta" style="margin:0 0 6px">Receita do mês por unidade</div>
-          <div class="bar"><i style="width:100%;background:#2563eb"></i></div>
-          <div class="rmeta">São Carlos — R$ 215 mil <span style="color:var(--txt-dim)">· fechado</span></div>
-          <div class="bar"><i style="width:24%;background:#22c55e"></i></div>
-          <div class="rmeta">Jaú — R$ 52,5 mil <span style="color:var(--txt-dim)">· fechado</span></div>
-          <div class="bar"><i style="width:9%;background:#f59e0b"></i></div>
-          <div class="rmeta">Araras — R$ 19,6 mil <span style="color:var(--warn)">· atualizado há 247 dias</span></div>
-          <div class="rmeta" style="margin-top:6px">Limeira — <span style="color:var(--txt-dim)">sem dado em ago/2026</span></div>
+        <p class="desc">Financeiro e RH das 4 lojas do grupo — receita por canal, conciliação bancária, DRE. Dados lidos em tempo real do sistema de verdade do Grupo Lunaro.</p>
+        <div class="roomcard" id="lunaro-resumo" style="padding:0;border:none;background:none">
+          <div class="rmeta">Buscando dados reais…</div>
         </div>
         <div class="acts" style="margin-top:12px">
           <a class="mini act" style="text-decoration:none;display:block" href="https://script.google.com/macros/s/AKfycbx4rJdGb84cmT7u4WvvFbP3YcBdTkN0jXQ9gntPU-zK32-ZkA12_wJFzR5Xj8nsI2JC/exec" target="_blank" rel="noopener">↗ Abrir painel ao vivo</a>
@@ -263,5 +256,52 @@
 <script src="js/reuniao.js"></script>
 <script src="js/avisos.js"></script>
 <script src="js/app.js"></script>
+<script>
+(() => {
+  const CORES = ['#2563eb', '#22c55e', '#f59e0b', '#ec4899'];
+  const alvo = document.getElementById('lunaro-resumo');
+  if (!alvo) return;
+
+  const fmtR$ = n => 'R$ ' + Number(n).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const fmtMes = m => { // "2026-11" -> "nov/2026"
+    const [a, mm] = String(m || '').split('-');
+    const nomes = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+    return mm ? nomes[Number(mm) - 1] + '/' + a : '';
+  };
+  const statusTxt = s => ({
+    fechado: 'fechado', fechado_ressalvas: 'fechado, com ressalvas',
+    pendente: 'mês ainda não fechado', sem_dado: 'sem dado'
+  }[s] || s || 'sem dado');
+
+  async function carregar() {
+    let d;
+    try { d = await fetch('/api/lunaro/resumo').then(r => r.json()); }
+    catch (e) { d = { ok: false, motivo: 'escritório sem resposta' }; }
+
+    if (!d || !d.ok) {
+      alvo.innerHTML = `<div class="rmeta" style="color:var(--warn)">Não consegui ler os dados agora` +
+        (d && d.motivo ? ' — ' + d.motivo.replace(/[<>]/g, '') : '') + `.</div>`;
+      return;
+    }
+
+    const max = Math.max(1, ...d.lojas.map(l => l.receita || 0));
+    alvo.innerHTML = `<div class="rmeta" style="margin:0 0 6px">Receita do mês por unidade` +
+      (d.lojas[0] && d.lojas[0].mes ? ' · ' + fmtMes(d.lojas[0].mes) : '') + `</div>` +
+      d.lojas.map((l, i) => {
+        const pct = l.receita ? Math.max(4, Math.round(100 * l.receita / max)) : 2;
+        const cor = CORES[i % CORES.length];
+        const corTxt = l.status === 'pendente' || l.status === 'sem_dado' ? 'var(--warn)' : 'var(--txt-dim)';
+        return `<div class="bar"><i style="width:${pct}%;background:${cor}"></i></div>` +
+               `<div class="rmeta">${l.nome || l.loja} — ${l.receita != null ? fmtR$(l.receita) : 'sem dado'} ` +
+               `<span style="color:${corTxt}">· ${statusTxt(l.status)}</span></div>`;
+      }).join('') +
+      `<div class="rmeta" style="margin-top:6px;color:var(--txt-dim)">atualizado agora · ` +
+      new Date(d.geradoEm).toLocaleString('pt-BR') + `</div>`;
+  }
+
+  carregar();
+  setInterval(carregar, 5 * 60 * 1000);
+})();
+</script>
 </body>
 </html>

@@ -43,6 +43,14 @@ function lerConfig() {
 }
 const PORT = Number(process.env.PORT) || Number(lerConfig().porta) || 4321;
 
+/* ---------------- segredos ----------------
+   data/segredos.json é seu e fica fora do git — nunca passa pelo navegador
+   inteiro, só os dados já filtrados que cada rota abaixo decide devolver. */
+const SEGREDOS_ARQ = path.join(ROOT, 'data', 'segredos.json');
+function lerSegredos() {
+  try { return JSON.parse(fs.readFileSync(SEGREDOS_ARQ, 'utf8')); } catch (e) { return {}; }
+}
+
 /* hosts extras liberados (ex.: o nome/IP do Tailscale) — lidos uma vez no
    início; exigem reiniciar o escritório se você mudar o data/config.json */
 const HOSTS_EXTRA = lerConfig().acessoRemoto.map(h => h.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
@@ -677,6 +685,46 @@ function estadoClaude() {
   });
 }
 
+/* ---------------- Grupo Lunaro (Central de Lojas) ----------------
+   Lê o resumo real (receita e status por loja) do Apps Script de produção.
+   O token mora só em data/segredos.json — o navegador nunca vê ele, só o
+   JSON já pronto. Cache curto porque o próprio Apps Script já guarda os
+   dados em cache de 5min (CacheService); buscar de novo antes disso não
+   traria nada mais fresco. */
+const LUNARO_URL = 'https://script.google.com/macros/s/AKfycbx4rJdGb84cmT7u4WvvFbP3YcBdTkN0jXQ9gntPU-zK32-ZkA12_wJFzR5Xj8nsI2JC/exec';
+let lunaroCache = { quando: 0, dados: null };
+
+function buscaUrl(urlStr, redirecoesRestantes) {
+  return new Promise((resolve, reject) => {
+    let u;
+    try { u = new URL(urlStr); } catch (e) { return reject(e); }
+    const mod = u.protocol === 'https:' ? https : http;
+    mod.get(u, { headers: { 'User-Agent': 'Mozilla/5.0' } }, r => {
+      if (r.statusCode >= 300 && r.statusCode < 400 && r.headers.location && redirecoesRestantes > 0) {
+        r.resume();
+        return resolve(buscaUrl(new URL(r.headers.location, u).toString(), redirecoesRestantes - 1));
+      }
+      let corpo = '';
+      r.on('data', c => { corpo += c; if (corpo.length > 2e6) r.destroy(); });
+      r.on('end', () => resolve(corpo));
+    }).on('error', reject);
+  });
+}
+
+async function buscaResumoLunaro() {
+  if (Date.now() - lunaroCache.quando < 120000 && lunaroCache.dados) return lunaroCache.dados;
+  const token = lerSegredos().lunaroHubToken;
+  if (!token) return { ok: false, motivo: 'sem lunaroHubToken em data/segredos.json' };
+  try {
+    const corpo = await buscaUrl(LUNARO_URL + '?formato=json&token=' + encodeURIComponent(token), 3);
+    const dados = JSON.parse(corpo);
+    if (dados && dados.ok) lunaroCache = { quando: Date.now(), dados };
+    return dados;
+  } catch (e) {
+    return { ok: false, motivo: e.message };
+  }
+}
+
 /* ---------------- HTTP ---------------- */
 function json(res, code, dados) {
   const corpo = JSON.stringify(dados);
@@ -801,6 +849,9 @@ const servidor = http.createServer(async (req, res) => {
     return;
   }
 
+  if (rota === '/api/lunaro/resumo' && req.method === 'GET') {
+    return json(res, 200, await buscaResumoLunaro());
+  }
   if (rota === '/api/sistemas' && req.method === 'GET') {
     return json(res, 200, await estado());
   }
