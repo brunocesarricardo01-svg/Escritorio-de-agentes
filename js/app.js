@@ -950,7 +950,7 @@ function openAgent(id) {
       const dias = $$('#f-dias button.on').map(b => +b.dataset.d);
       // horário só vale com as duas pontas e pelo menos um dia
       a.horario = (i && f && dias.length) ? { inicio: i, fim: f, dias } : null;
-      const dentro = dentroDoHorario(a.horario);
+      const dentro = dentroDoHorario(a.horario || DEFAULT_HORARIO);
       // se ele acabou de escolher a situação na mão, essa ordem vale até a
       // próxima virada; se não mexeu, a agenda já entra em vigor agora
       a._fase = (dentro !== null && trocouStatus)
@@ -1081,7 +1081,10 @@ const emMinutos = hhmm => {
   return m ? (+m[1]) * 60 + (+m[2]) : null;
 };
 
-/** dentro do expediente dele agora? null = sem horário, trabalha sempre */
+/** horário padrão do escritório: quem não tem horário próprio segue este */
+const DEFAULT_HORARIO = { inicio: '09:00', fim: '17:00', dias: [1, 2, 3, 4, 5] };
+
+/** dentro do expediente dele agora? null = sem horário nenhum (nem próprio, nem padrão) */
 function dentroDoHorario(h, d = new Date()) {
   if (!h || !h.inicio || !h.fim) return null;
   const dias = Array.isArray(h.dias) && h.dias.length ? h.dias : [0, 1, 2, 3, 4, 5, 6];
@@ -1097,7 +1100,7 @@ function aplicarAgenda() {
   let mudou = false;
   for (const a of ROSTER.all()) {
     if (a.boss) continue;
-    const dentro = dentroDoHorario(a.horario);
+    const dentro = dentroDoHorario(a.horario || DEFAULT_HORARIO);
     if (dentro === null) { a._fase = null; continue; }
     const fase = dentro ? 'trabalhando' : 'descanso';
     if (a._fase === fase) continue;          // já virou, não insiste
@@ -1110,7 +1113,7 @@ function aplicarAgenda() {
 /** resumo curto do horário para a lista e a ficha */
 function textoHorario(a) {
   const h = a.horario;
-  if (!h || !h.inicio || !h.fim) return 'sem horário · sempre em serviço';
+  if (!h || !h.inicio || !h.fim) return `${DEFAULT_HORARIO.inicio}–${DEFAULT_HORARIO.fim} · seg a sex (padrão do escritório)`;
   const nomes = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
   const dias = Array.isArray(h.dias) && h.dias.length ? h.dias : [0, 1, 2, 3, 4, 5, 6];
   const todos = dias.length === 7;
@@ -1546,7 +1549,7 @@ function tickClock() {
   const d = new Date();
   $('#clock').textContent = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
   const h = d.getHours();
-  $('#shift').textContent = (h >= 8 && h < 18) ? 'expediente' : (h >= 18 && h < 23) ? 'turno da noite' : 'madrugada';
+  $('#shift').textContent = (h >= 9 && h < 17) ? 'expediente' : (h >= 17 && h < 23) ? 'turno da noite' : 'madrugada';
   aplicarAgenda();
 }
 
