@@ -326,7 +326,7 @@ const ROSTER = (() => {
       missions: ['Eval suite do assistente GFI', 'Guardrails LGPD financeiro', 'Otimizar context window'] },
 
     /* ---------- SH · ENGENHARIA ---------- */
-    { key: 'atlas', name: 'Atlas', role: 'CTO & Distinguished Architect', emoji: '💻', cat: 'sugerido', dept: 'sh-engenharia', level: 'Nv 10',
+    { key: 'atlas', name: 'Atlas', role: 'CTO & Distinguished Architect', emoji: '💻', cat: 'sugerido', dept: 'sh-engenharia', level: 'Nv 10', sistema: 'treino-app',
       desc: 'C4 Model, DDD, CQRS, arquitetura hexagonal/clean, ADRs e design de APIs. Autoridade técnica máxima.',
       why: 'ADRs documentados, diagramas C4 e decisões arquiteturais registradas.',
       entrega: 'ADRs documentados, diagramas C4 e decisões arquiteturais registradas.',
