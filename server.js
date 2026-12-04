@@ -386,9 +386,25 @@ async function ligarDeFato(id) {
      que o log: para ver a saída de um sistema, rode o comando dele no
      terminal, que aí ela aparece normalmente. */
   const win = process.platform === 'win32';
-  const child = spawn(s.comando, s.args || [], {
+  /* No Windows, shell:true (necessário só para rodar o .cmd do npm/npx) soma
+     com windowsHide:true e ainda assim deixa o CMD piscar na tela — bug
+     conhecido do Node nessa combinação. Então: 'node'/'cmd'/outro .exe sobem
+     direto, sem shell nenhum; só npm/npx (que são .cmd no Windows) passam
+     pelo cli deles via node.exe, contornando o shell por completo. */
+  let comandoReal = s.comando, argsReal = s.args || [], shellReal = false;
+  if (win && (s.comando === 'npm' || s.comando === 'npx')) {
+    const cli = path.join(path.dirname(process.execPath), 'node_modules', 'npm',
+                           'bin', s.comando === 'npx' ? 'npx-cli.js' : 'npm-cli.js');
+    if (fs.existsSync(cli)) {
+      comandoReal = process.execPath;
+      argsReal = [cli, ...argsReal];
+    } else {
+      shellReal = true; // não achou o cli — cai no shell como antes
+    }
+  }
+  const child = spawn(comandoReal, argsReal, {
     cwd: s.pasta,
-    shell: win,
+    shell: shellReal,
     env: Object.assign({}, process.env, s.env || {}),
     detached: true,
     windowsHide: true,
@@ -424,7 +440,9 @@ function desligar(id) {
   try {
     if (process.platform === 'win32') {
       // o dev.mjs desses projetos abre filhos; taskkill derruba a árvore toda
-      spawn('taskkill', ['/pid', String(p.pid), '/t', '/f'], { stdio: 'ignore' });
+      // windowsHide: sem console herdado (escritório sobe sem janela), o
+      // taskkill abriria uma janela própria do nada se não pedir pra escondê-la
+      spawn('taskkill', ['/pid', String(p.pid), '/t', '/f'], { stdio: 'ignore', windowsHide: true });
     } else {
       process.kill(-p.pid, 'SIGTERM');
     }
