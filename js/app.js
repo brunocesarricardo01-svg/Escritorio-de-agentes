@@ -78,6 +78,22 @@ class Actor {
     this.seated = false;
     this.slot = null;
     this.hidden = false;
+
+    // quem já está "trabalhando" nasce direto sentado na própria mesa —
+    // sem isso, toda vez que a página carrega (ou o andar é grande, como
+    // a Software House), o escritório parecia vazio por minutos enquanto
+    // todo mundo ainda estava andando do elevador até a estação.
+    if (agent.status === 'trabalhando' && agent.slotId && !agent.boss) {
+      const todas = [...FURN.TODOS.terreo.workSlots, ...FURN.TODOS.sh.workSlots];
+      const mesa = todas.find(s => s.id === agent.slotId && s.room === agent.dept);
+      if (mesa && !reserved.has(mesa.id)) {
+        reserved.set(mesa.id, this.id);
+        this.slot = mesa;
+        this.x = mesa.x; this.y = mesa.y;
+        this.facing = mesa.facing || 's';
+        this.seated = true;
+      }
+    }
     this.wait = 1 + Math.random() * 3;
     this.blinkT = 2 + Math.random() * 4;
     this.blink = false;
