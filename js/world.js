@@ -631,140 +631,9 @@ const WORLD = (() => {
     ruasH: [20, 42, 64, 86], ruasV: [31, 64]
   };
 
-  /* ===========================================================
-     PLANTA — 2º ANDAR (Marketing). Grade compacta própria: 3 colunas
-     x 6 linhas (16 departamentos dos squads do Xquads + reunião e
-     lounge deste andar), no mesmo molde da Software House.
-     =========================================================== */
-  const DEPT_IDS_MKT = [
-    'mkt-direcao', 'mkt-conselho', 'mkt-marketing', 'mkt-brand-estrategia', 'mkt-brand-identidade', 'mkt-design', 'mkt-copy-direct', 'mkt-copy-ofertas', 'mkt-copy-funis',
-    'mkt-trafego-plataformas', 'mkt-trafego-performance', 'mkt-storytelling', 'mkt-hormozi-growth', 'mkt-hormozi-scale', 'mkt-dados', 'mkt-movimento'
-  ];
-  const ROOMS_MKT = {
-    'mkt-direcao': { id: 'mkt-direcao', name: 'MARKETING — C-SUITE VIRTUAL', short: 'C-Suite',
-      bx: 0, by: 0, bw: 30, bh: 19, x1: 1, y1: 1, x2: 28, y2: 17,
-      accent: '#c9960e', floorA: FLOOR_OPS[0], floorB: FLOOR_OPS[1],
-      desc: 'CEO, COO, CMO, CTO, CIO e CAIO virtuais — visão, operação, marketing, tecnologia e IA sob um só teto.' },
-    'mkt-conselho': { id: 'mkt-conselho', name: 'MARKETING — CONSELHO CONSULTIVO', short: 'Conselho',
-      bx: 33, by: 0, bw: 30, bh: 19, x1: 34, y1: 1, x2: 61, y2: 17,
-      accent: '#0ea5e9', floorA: FLOOR_OPS[0], floorB: FLOOR_OPS[1],
-      desc: '11 conselheiros lendários — Dalio, Munger, Naval, Thiel, Hoffman, Sinek, Brené Brown e mais.' },
-    'mkt-marketing': { id: 'mkt-marketing', name: 'MARKETING SQUAD', short: 'Marketing',
-      bx: 66, by: 0, bw: 30, bh: 19, x1: 67, y1: 1, x2: 94, y2: 17,
-      accent: '#ec4899', floorA: FLOOR_OPS[0], floorB: FLOOR_OPS[1],
-      desc: 'O squad de elite ponta a ponta: mensagem, copy, criativo e tráfego pago, sob um orquestrador.' },
-    'mkt-brand-estrategia': { id: 'mkt-brand-estrategia', name: 'BRAND — ESTRATÉGIA & POSICIONAMENTO', short: 'Brand Estratégia',
-      bx: 0, by: 22, bw: 30, bh: 19, x1: 1, y1: 23, x2: 28, y2: 39,
-      accent: '#a855f7', floorA: FLOOR_OPS[0], floorB: FLOOR_OPS[1],
-      desc: 'Brand equity, positioning e as leis de Al Ries — onde a marca decide o que não vai fazer.' },
-    'mkt-brand-identidade': { id: 'mkt-brand-identidade', name: 'BRAND — IDENTIDADE & VOZ', short: 'Brand Identidade',
-      bx: 33, by: 22, bw: 30, bh: 19, x1: 34, y1: 23, x2: 61, y2: 39,
-      accent: '#c084fc', floorA: FLOOR_OPS[0], floorB: FLOOR_OPS[1],
-      desc: 'Identidade visual, naming, arquétipos e arquitetura de marca — a voz e a cara da marca.' },
-    'mkt-design': { id: 'mkt-design', name: 'DESIGN SQUAD', short: 'Design',
-      bx: 66, by: 22, bw: 30, bh: 19, x1: 67, y1: 23, x2: 94, y2: 39,
-      accent: '#14b8a6', floorA: FLOOR_OPS[0], floorB: FLOOR_OPS[1],
-      desc: 'Design systems, UX, UI e visual — de Brad Frost a Dan Mall, componente por componente.' },
-    'mkt-copy-direct': { id: 'mkt-copy-direct', name: 'COPY — DIRECT RESPONSE', short: 'Copy Direct',
-      bx: 0, by: 44, bw: 30, bh: 19, x1: 1, y1: 45, x2: 28, y2: 61,
-      accent: '#ef4444', floorA: FLOOR_OPS[0], floorB: FLOOR_OPS[1],
-      desc: 'Os lendários do direct response — Gary Halbert, Gary Bencivenga, Claude Hopkins, Clayton Makepeace.' },
-    'mkt-copy-ofertas': { id: 'mkt-copy-ofertas', name: 'COPY — OFERTAS & PERSUASÃO', short: 'Copy Ofertas',
-      bx: 33, by: 44, bw: 30, bh: 19, x1: 34, y1: 45, x2: 61, y2: 61,
-      accent: '#f97316', floorA: FLOOR_OPS[0], floorB: FLOOR_OPS[1],
-      desc: 'Sales pages, ofertas e ciência da persuasão — Cialdini, Chris Voss, David Ogilvy.' },
-    'mkt-copy-funis': { id: 'mkt-copy-funis', name: 'COPY — FUNIS & CRESCIMENTO', short: 'Copy Funis',
-      bx: 66, by: 44, bw: 30, bh: 19, x1: 67, y1: 45, x2: 94, y2: 61,
-      accent: '#fb7185', floorA: FLOOR_OPS[0], floorB: FLOOR_OPS[1],
-      desc: 'Funis, VSLs, e-mail e growth moderno — Russell Brunson, Dan Kennedy, Alex Hormozi.' },
-    'mkt-trafego-plataformas': { id: 'mkt-trafego-plataformas', name: 'TRÁFEGO — PLATAFORMAS', short: 'Tráfego Plataformas',
-      bx: 0, by: 66, bw: 30, bh: 19, x1: 1, y1: 67, x2: 28, y2: 83,
-      accent: '#eab308', floorA: FLOOR_OPS[0], floorB: FLOOR_OPS[1],
-      desc: 'Especialistas por plataforma — Meta, Google, YouTube — tráfego pago de ponta a ponta.' },
-    'mkt-trafego-performance': { id: 'mkt-trafego-performance', name: 'TRÁFEGO — PERFORMANCE', short: 'Tráfego Performance',
-      bx: 33, by: 66, bw: 30, bh: 19, x1: 34, y1: 67, x2: 61, y2: 83,
-      accent: '#facc15', floorA: FLOOR_OPS[0], floorB: FLOOR_OPS[1],
-      desc: 'Media buying, análise de criativo, tracking e scaling — a sala de máquinas do tráfego pago.' },
-    'mkt-storytelling': { id: 'mkt-storytelling', name: 'STORYTELLING SQUAD', short: 'Storytelling',
-      bx: 66, by: 66, bw: 30, bh: 19, x1: 67, y1: 67, x2: 94, y2: 83,
-      accent: '#6366f1', floorA: FLOOR_OPS[0], floorB: FLOOR_OPS[1],
-      desc: '12 mestres da narrativa — mitologia, roteiro, narrativa pessoal e de negócios, improviso e pitch.' },
-    'mkt-hormozi-growth': { id: 'mkt-hormozi-growth', name: 'HORMOZI — OFERTAS & AQUISIÇÃO', short: 'Hormozi Growth',
-      bx: 0, by: 88, bw: 30, bh: 19, x1: 1, y1: 89, x2: 28, y2: 105,
-      accent: '#22c55e', floorA: FLOOR_OPS[0], floorB: FLOOR_OPS[1],
-      desc: 'Os frameworks de Alex Hormozi aplicados: ofertas, leads, preço, fechamento, anúncios e lançamento.' },
-    'mkt-hormozi-scale': { id: 'mkt-hormozi-scale', name: 'HORMOZI — RETENÇÃO & ESCALA', short: 'Hormozi Scale',
-      bx: 33, by: 88, bw: 30, bh: 19, x1: 34, y1: 89, x2: 61, y2: 105,
-      accent: '#16a34a', floorA: FLOOR_OPS[0], floorB: FLOOR_OPS[1],
-      desc: 'Auditoria, modelos de negócio, retenção e escala — a segunda metade do playbook Hormozi.' },
-    'mkt-dados': { id: 'mkt-dados', name: 'DATA SQUAD', short: 'Dados',
-      bx: 66, by: 88, bw: 30, bh: 19, x1: 67, y1: 89, x2: 94, y2: 105,
-      accent: '#06b6d4', floorA: FLOOR_OPS[0], floorB: FLOOR_OPS[1],
-      desc: 'Analytics, CLV, growth, comunidade e customer success — decisão orientada a dado.' },
-    'mkt-movimento': { id: 'mkt-movimento', name: 'MOVEMENT SQUAD', short: 'Movimento',
-      bx: 0, by: 110, bw: 30, bh: 19, x1: 1, y1: 111, x2: 28, y2: 127,
-      accent: '#84cc16', floorA: FLOOR_OPS[0], floorB: FLOOR_OPS[1],
-      desc: 'Fenomenologia, identidade, manifestos e ciclos de crescimento para construir movimentos.' },
-    reuniao: { id: 'reuniao', name: 'SALA DE REUNIÃO', short: 'Reunião',
-      bx: 33, by: 110, bw: 30, bh: 19, x1: 34, y1: 111, x2: 61, y2: 127,
-      accent: '#2b2d31', floorA: FLOOR_FORM[0], floorB: FLOOR_FORM[1],
-      desc: 'Mesa de reunião do Marketing — briefing de campanha e revisão de squad.' },
-    lounge: { id: 'lounge', name: 'DESCANSO & LOUNGE', short: 'Lounge',
-      bx: 66, by: 110, bw: 30, bh: 19, x1: 67, y1: 111, x2: 94, y2: 127,
-      accent: C.wood, floorA: FLOOR_WARM[0], floorB: FLOOR_WARM[1],
-      desc: 'Sala de descanso do andar de Marketing. Sofás, TV e café.' },
-    corredor: { id: 'corredor', name: 'RECEPÇÃO & CIRCULAÇÃO', short: 'Corredor',
-      accent: '#6b6e73', floorA: '#eff0f2', floorB: '#e3e5e8',
-      desc: 'Recepção, elevador e as ruas internas deste andar.' }
-  };
-  const DOORS_MKT = [
-    { x: 14, y: 18, o: 'h' }, { x: 15, y: 18, o: 'h' },
-    { x: 14, y: 22, o: 'h' }, { x: 15, y: 22, o: 'h' },
-    { x: 14, y: 40, o: 'h' }, { x: 15, y: 40, o: 'h' },
-    { x: 14, y: 44, o: 'h' }, { x: 15, y: 44, o: 'h' },
-    { x: 14, y: 62, o: 'h' }, { x: 15, y: 62, o: 'h' },
-    { x: 14, y: 66, o: 'h' }, { x: 15, y: 66, o: 'h' },
-    { x: 14, y: 84, o: 'h' }, { x: 15, y: 84, o: 'h' },
-    { x: 14, y: 88, o: 'h' }, { x: 15, y: 88, o: 'h' },
-    { x: 14, y: 106, o: 'h' }, { x: 15, y: 106, o: 'h' },
-    { x: 14, y: 110, o: 'h' }, { x: 15, y: 110, o: 'h' },
-    { x: 47, y: 18, o: 'h' }, { x: 48, y: 18, o: 'h' },
-    { x: 47, y: 22, o: 'h' }, { x: 48, y: 22, o: 'h' },
-    { x: 47, y: 40, o: 'h' }, { x: 48, y: 40, o: 'h' },
-    { x: 47, y: 44, o: 'h' }, { x: 48, y: 44, o: 'h' },
-    { x: 47, y: 62, o: 'h' }, { x: 48, y: 62, o: 'h' },
-    { x: 47, y: 66, o: 'h' }, { x: 48, y: 66, o: 'h' },
-    { x: 47, y: 84, o: 'h' }, { x: 48, y: 84, o: 'h' },
-    { x: 47, y: 88, o: 'h' }, { x: 48, y: 88, o: 'h' },
-    { x: 47, y: 106, o: 'h' }, { x: 48, y: 106, o: 'h' },
-    { x: 47, y: 110, o: 'h' }, { x: 48, y: 110, o: 'h' },
-    { x: 80, y: 18, o: 'h' }, { x: 81, y: 18, o: 'h' },
-    { x: 80, y: 22, o: 'h' }, { x: 81, y: 22, o: 'h' },
-    { x: 80, y: 40, o: 'h' }, { x: 81, y: 40, o: 'h' },
-    { x: 80, y: 44, o: 'h' }, { x: 81, y: 44, o: 'h' },
-    { x: 80, y: 62, o: 'h' }, { x: 81, y: 62, o: 'h' },
-    { x: 80, y: 66, o: 'h' }, { x: 81, y: 66, o: 'h' },
-    { x: 80, y: 84, o: 'h' }, { x: 81, y: 84, o: 'h' },
-    { x: 80, y: 88, o: 'h' }, { x: 81, y: 88, o: 'h' },
-    { x: 80, y: 106, o: 'h' }, { x: 81, y: 106, o: 'h' },
-    { x: 80, y: 110, o: 'h' }, { x: 81, y: 110, o: 'h' }
-  ];
-  const SIGNS_MKT = [
-    { o: 'n', x: 2,  y: 0,  len: 9,  kind: 'equipe' },
-    { o: 'n', x: 68, y: 0,  len: 16, kind: 'nome'   }
-  ];
-  const DEF_MKT = {
-    nome: 'Marketing', subtitulo: 'squads do Xquads', andar: 'mkt',
-    W: 112, H: 130, ROOMS: ROOMS_MKT, DOORS: DOORS_MKT,
-    DEPT_IDS: DEPT_IDS_MKT, SIGNS: SIGNS_MKT,
-    SPAWN: { x: 109, y: 65 },
-    ruasH: [20, 42, 64, 86, 108], ruasV: [31, 64]
-  };
-
   const TERREO = criarAndar(DEF_TERREO);
   const SH = criarAndar(DEF_SH);
-  const MKT = criarAndar(DEF_MKT);
-  const ANDARES = { terreo: TERREO, sh: SH, mkt: MKT };
+  const ANDARES = { terreo: TERREO, sh: SH };
 
   /* O WORLD que o resto do app usa (js/furniture.js, js/app.js) continua
      um objeto "achatado" — WORLD.ROOMS, WORLD.W, WORLD.kindAt(...) — exatamente
@@ -777,7 +646,6 @@ const WORLD = (() => {
     andarId: 'terreo',
     TERREO_DEPTS: DEPT_IDS_TERREO,
     SH_DEPTS: DEPT_IDS_SH,
-    MKT_DEPTS: DEPT_IDS_MKT,
     trocarAndar(id) {
       if (!ANDARES[id] || id === WORLD_PUBLIC.andarId) return false;
       Object.assign(WORLD_PUBLIC, ANDARES[id]);

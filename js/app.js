@@ -364,7 +364,6 @@ let ANDAR_ATUAL = 'terreo';
 const ANDAR_DO_DEPT = new Map([['diretoria', 'terreo']]);
 for (const d of WORLD.ANDARES.terreo.DEPT_IDS) ANDAR_DO_DEPT.set(d, 'terreo');
 for (const d of WORLD.ANDARES.sh.DEPT_IDS) ANDAR_DO_DEPT.set(d, 'sh');
-for (const d of WORLD.ANDARES.mkt.DEPT_IDS) ANDAR_DO_DEPT.set(d, 'mkt');
 function andarDoAgente(ag) {
   if (ag.boss) return 'terreo';
   return ANDAR_DO_DEPT.get(ag.dept) || 'terreo';
@@ -372,7 +371,7 @@ function andarDoAgente(ag) {
 /** acha a sala de um depto em qualquer um dos três andares — usado onde a
     lista tem que valer para a empresa toda, independente do andar em tela. */
 function salaDoDept(id) {
-  return WORLD.ANDARES.terreo.ROOMS[id] || WORLD.ANDARES.sh.ROOMS[id] || WORLD.ANDARES.mkt.ROOMS[id];
+  return WORLD.ANDARES.terreo.ROOMS[id] || WORLD.ANDARES.sh.ROOMS[id];
 }
 
 /** Cada agente recebe uma estação fixa e guarda esse número. Sem isso ele
@@ -382,9 +381,9 @@ function salaDoDept(id) {
 function garanteEstacao() {
   // cada departamento tem o próprio pool de mesas; um agente só cai fora
   // do seu setor se o setor dele já estiver lotado (sobra controlada).
-  // as mesas vêm dos TRÊS andares — um agente precisa da estação dele
+  // as mesas vêm dos DOIS andares — um agente precisa da estação dele
   // mesmo quando o andar que a contém não é o que está em exibição agora.
-  const mesas = [...FURN.TODOS.terreo.workSlots, ...FURN.TODOS.sh.workSlots, ...FURN.TODOS.mkt.workSlots]
+  const mesas = [...FURN.TODOS.terreo.workSlots, ...FURN.TODOS.sh.workSlots]
     .filter(s => !s.vip).sort((a, b) => a.id < b.id ? -1 : 1);
   const porDept = new Map();
   for (const m of mesas) {
@@ -475,12 +474,10 @@ function trocarAndar(id) {
   buildStaticDraw();
   $('#fl-terreo').classList.toggle('on', id === 'terreo');
   $('#fl-sh').classList.toggle('on', id === 'sh');
-  $('#fl-mkt').classList.toggle('on', id === 'mkt');
   renderAll();
 }
 $('#fl-terreo').addEventListener('click', () => trocarAndar('terreo'));
 $('#fl-sh').addEventListener('click', () => trocarAndar('sh'));
-$('#fl-mkt').addEventListener('click', () => trocarAndar('mkt'));
 
 /* ===========================================================
    RENDER
@@ -674,8 +671,7 @@ function buildTeamDeptSelect() {
   const sel = $('#team-dept');
   const grupos = [
     { label: 'Térreo', depts: ['diretoria', ...WORLD.TERREO_DEPTS] },
-    { label: 'Software House', depts: WORLD.SH_DEPTS },
-    { label: 'Marketing', depts: WORLD.MKT_DEPTS }
+    { label: 'Software House', depts: WORLD.SH_DEPTS }
   ];
   for (const g of grupos) {
     const og = document.createElement('optgroup');
@@ -763,7 +759,7 @@ function renderHire() {
     if (!porDept.has(d)) porDept.set(d, []);
     porDept.get(d).push(c);
   }
-  const ordem = ['diretoria', ...WORLD.TERREO_DEPTS, ...WORLD.SH_DEPTS, ...WORLD.MKT_DEPTS];
+  const ordem = ['diretoria', ...WORLD.TERREO_DEPTS, ...WORLD.SH_DEPTS];
   for (const dept of ordem) {
     const grupo = porDept.get(dept);
     if (!grupo || !grupo.length) continue;
