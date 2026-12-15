@@ -23,7 +23,23 @@ const FURN = (() => {
     'sh-direcao': 'SHD1', 'sh-marketing': 'SHMK', 'sh-comercial': 'SHCM',
     'sh-discovery': 'SHDC', 'sh-produto': 'SHPD', 'sh-engenharia': 'SHEN',
     'sh-qa': 'SHQA', 'sh-plataforma': 'SHPL', 'sh-seguranca': 'SHSG',
-    'sh-projetos': 'SHPJ', 'sh-cs': 'SHCS'
+    'sh-projetos': 'SHPJ', 'sh-cs': 'SHCS',
+    'mkt-direcao': 'MKDR',
+    'mkt-conselho': 'MKCN',
+    'mkt-marketing': 'MKMK',
+    'mkt-brand-estrategia': 'MKBE',
+    'mkt-brand-identidade': 'MKBI',
+    'mkt-design': 'MKDS',
+    'mkt-copy-direct': 'MKCD',
+    'mkt-copy-ofertas': 'MKCO',
+    'mkt-copy-funis': 'MKCF',
+    'mkt-trafego-plataformas': 'MKTP',
+    'mkt-trafego-performance': 'MKTF',
+    'mkt-storytelling': 'MKST',
+    'mkt-hormozi-growth': 'MKHG',
+    'mkt-hormozi-scale': 'MKHS',
+    'mkt-dados': 'MKDA',
+    'mkt-movimento': 'MKMV'
   };
 
   /* ===========================================================
@@ -299,8 +315,72 @@ const FURN = (() => {
     add({ t: 'phoneBooth', x: 63.5, y: 51, hue: 150 }); block(63.5, 51, 1, 1);
   }
 
+  /* ===========================================================
+     MARKETING — sala de reunião, lounge e lobby próprios deste
+     andar (mesmo molde da Software House, com 6 linhas em vez de 5).
+     =========================================================== */
+  function especiaisMKT({ add, block, cadeira, world, restSlots, meetSlots }) {
+    /* ---------- SALA DE REUNIÃO (própria deste andar) ---------- */
+    const mtable = add({ t: 'meetTable', x: 37, y: 114, w: 7, d: 3.2 });
+    block(37, 114, 7, 3.2);
+    [37.8, 39.8, 41.8].forEach((x, i) => {
+      const s = { id: 'MT' + i, x, y: 113.2, facing: 's', sit: true, obj: mtable };
+      meetSlots.push(s); cadeira(s, 'chairSimple');
+    });
+    [37.8, 39.8, 41.8].forEach((x, i) => {
+      const s = { id: 'MB' + i, x, y: 117.9, facing: 'n', sit: true, obj: mtable };
+      meetSlots.push(s); cadeira(s, 'chairSimple');
+    });
+    [{ id: 'ML', x: 36.2, y: 115.6, facing: 'e' }, { id: 'MR', x: 44.7, y: 115.6, facing: 'w' }]
+      .forEach(p => {
+        const s = Object.assign({ sit: true, obj: mtable }, p);
+        meetSlots.push(s); cadeira(s, 'chairSimple');
+      });
+    add({ t: 'tvWall', x: 38.5, y: 111.15, w: 4.6, d: 0.5, meeting: true });
+    add({ t: 'plant', x: 35, y: 125, k: 0 }); block(35, 125, 1, 1);
+    add({ t: 'plant', x: 60, y: 125, k: 1 }); block(60, 125, 1, 1);
+
+    /* ---------- LOUNGE (próprio deste andar) ---------- */
+    add({ t: 'tvWall', x: 84.4, y: 111.15, w: 5, d: 0.5 });
+    const sofaL = add({ t: 'sofa', x: 84.6, y: 114.4, w: 4.6, d: 1.6, dir: 'n', c: '#36332e' });
+    block(84.6, 114.4, 4.6, 1.6);
+    ['SOF0', 'SOF1', 'SOF2'].forEach((id, i) =>
+      restSlots.push({ id, label: 'sofá', x: 85.7 + i * 1.4, y: 115.3, facing: 'n',
+                       sit: true, act: 'vendo TV', obj: sofaL }));
+    add({ t: 'rug', x: 84.2, y: 112.4, w: 5.4, d: 2, c: '#3a362e' });
+    [[91.2, 115.6, 24], [92.8, 117.4, 300]].forEach((b, i) => {
+      const o = add({ t: 'beanbag', x: b[0], y: b[1], hue: b[2] });
+      block(b[0], b[1], 1.2, 1.2);
+      restSlots.push({ id: 'BAG' + i, label: 'puff', x: b[0] + 0.6, y: b[1] + 0.55,
+                       facing: 's', sit: true, act: 'jogando no celular', obj: o });
+    });
+    add({ t: 'plant', x: 82.6, y: 111.4, k: 1 }); block(82.6, 111.4, 1, 1);
+    add({ t: 'plant', x: 93.0, y: 119.2, k: 0 }); block(93.0, 119.2, 1, 1);
+    add({ t: 'vending', x: 75, y: 123 }); block(75, 123, 1.2, 1.2);
+
+    /* ---------- CORREDOR / LOBBY ---------- */
+    const LOBX = 97;
+    add({ t: 'elevator',  x: world.W - 1, y: world.SPAWN.y - 0.8, w: 1, d: 2 });
+    add({ t: 'reception', x: LOBX, y: world.SPAWN.y - 1.6, w: 2.6, d: 1 }); block(LOBX, world.SPAWN.y - 1.6, 2.6, 1);
+    const sofaLobby = add({ t: 'sofa', x: LOBX + 1, y: world.SPAWN.y - 6, w: 4, d: 1.6, dir: 'n', c: '#332d28' });
+    block(LOBX + 1, world.SPAWN.y - 6, 4, 1.6);
+    ['LOB0', 'LOB1'].forEach((id, i) =>
+      restSlots.push({ id, label: 'sofá da espera', x: LOBX + 2.1 + i * 1.4, y: world.SPAWN.y - 5.1, facing: 'n',
+                       sit: true, act: 'esperando na recepção', obj: sofaLobby }));
+    add({ t: 'rug', x: LOBX - 1, y: world.SPAWN.y - 7, w: 8, d: 5, c: '#3a362e' });
+    add({ t: 'plant', x: LOBX - 1, y: world.SPAWN.y - 10, k: 1 }); block(LOBX - 1, world.SPAWN.y - 10, 1, 1);
+    add({ t: 'plant', x: LOBX + 7, y: world.SPAWN.y - 10, k: 0 }); block(LOBX + 7, world.SPAWN.y - 10, 1, 1);
+    add({ t: 'plant', x: LOBX - 1, y: world.SPAWN.y + 7, k: 0 }); block(LOBX - 1, world.SPAWN.y + 7, 1, 1);
+    add({ t: 'vending', x: LOBX + 7, y: world.SPAWN.y + 7 }); block(LOBX + 7, world.SPAWN.y + 7, 1.2, 1.2);
+
+    add({ t: 'phoneBooth', x: 30.5, y: 7,  hue: 200 }); block(30.5, 7, 1, 1);
+    add({ t: 'phoneBooth', x: 63.5, y: 51, hue: 150 }); block(63.5, 51, 1, 1);
+    add({ t: 'phoneBooth', x: 30.5, y: 95, hue: 260 }); block(30.5, 95, 1, 1);
+  }
+
   const DADOS_TERREO = construirAndar(WORLD.ANDARES.terreo, especiaisTerreo);
   const DADOS_SH     = construirAndar(WORLD.ANDARES.sh, especiaisSH);
+  const DADOS_MKT    = construirAndar(WORLD.ANDARES.mkt, especiaisMKT);
 
   /* ===========================================================
      DESENHO
@@ -1078,9 +1158,9 @@ const FURN = (() => {
     drawItem, depth, caneca, TOP,
     // os dois andares inteiros, pra quem precisa achar a mesa de um agente
     // em QUALQUER andar (ex.: reservar estação), não só no que está na tela
-    TODOS: { terreo: DADOS_TERREO, sh: DADOS_SH },
+    TODOS: { terreo: DADOS_TERREO, sh: DADOS_SH, mkt: DADOS_MKT },
     trocarAndar(id) {
-      const novo = id === 'sh' ? DADOS_SH : DADOS_TERREO;
+      const novo = id === 'sh' ? DADOS_SH : id === 'mkt' ? DADOS_MKT : DADOS_TERREO;
       Object.assign(FURN_PUBLIC, novo);
       return true;
     }

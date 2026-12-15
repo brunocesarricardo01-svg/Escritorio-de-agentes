@@ -305,12 +305,18 @@ function readotarVivos() {
   gravarVivos();
 }
 
-/** últimas linhas do log em disco, sem os códigos de cor do terminal */
+/** últimas linhas do log em disco, sem os códigos de cor do terminal.
+    No Windows, saída e erro vêm em dois arquivos (ver subirNoWindows) —
+    aqui juntam pra quem lê o log não precisar saber disso. */
 function tail(arquivo, n = LOG_MAX) {
-  try {
-    const bruto = fs.readFileSync(arquivo, 'utf8').replace(/\x1b\[[0-9;]*m/g, '');
-    return bruto.split(/\r?\n/).filter(l => l.trim()).slice(-n);
-  } catch (e) { return []; }
+  const lerUm = (p) => {
+    try {
+      return fs.readFileSync(p, 'utf8').replace(/\x1b\[[0-9;]*m/g, '')
+        .split(/\r?\n/).filter(l => l.trim());
+    } catch (e) { return []; }
+  };
+  const erroArq = arquivo.replace(/\.log$/i, '') + '.err.log';
+  return lerUm(arquivo).concat(lerUm(erroArq).map(l => '[err] ' + l)).slice(-n);
 }
 
 /* O Next avisa no log em qual porta o servidor antigo já responde. Como a
@@ -386,35 +392,115 @@ async function ligarDeFato(id) {
      que o log: para ver a saída de um sistema, rode o comando dele no
      terminal, que aí ela aparece normalmente. */
   const win = process.platform === 'win32';
-  const child = spawn(s.comando, s.args || [], {
-    cwd: s.pasta,
-    shell: win,
-    env: Object.assign({}, process.env, s.env || {}),
-    detached: true,
-    windowsHide: true,
-    stdio: win ? 'ignore' : ['ignore', fd, fd]
-  });
-  child.unref();
-  try { fs.closeSync(fd); } catch (e) { /* o filho já tem a cópia dele */ }
+  let pid;
+  if (win) {
+    try { fs.closeSync(fd); } catch (e) { /* ignorado */ }
+    const r = await subirNoWindows(s, arquivo);
+    if (!r.ok) return r;
+    pid = r.pid;
+  } else {
+    const child = spawn(s.comando, s.args || [], {
+      cwd: s.pasta,
+      env: Object.assign({}, process.env, s.env || {}),
+      detached: true,
+      stdio: ['ignore', fd, fd]
+    });
+    child.unref();
+    try { fs.closeSync(fd); } catch (e) { /* o filho já tem a cópia dele */ }
+    pid = child.pid;
+    child.on('error', e => {
+      const reg = vivos.get(id);
+      if (reg) reg.erro = e.message;
+      try { fs.appendFileSync(arquivo, 'ERRO: ' + e.message + '\n'); } catch (_) {}
+    });
+    child.on('exit', code => {
+      const reg = vivos.get(id);
+      try { fs.appendFileSync(arquivo, `— processo encerrou (código ${code}) —\n`); } catch (_) {}
+      if (reg) {
+        reg.encerrado = { code, quando: Date.now() };
+        gravarVivos();
+        setTimeout(() => { if (vivos.get(id) === reg) { vivos.delete(id); gravarVivos(); } }, 60000);
+      }
+    });
+  }
 
-  const reg = { pid: child.pid, desde: Date.now(), arquivo, erro: null };
+  const reg = { pid, desde: Date.now(), arquivo, erro: null };
   vivos.set(id, reg);
   gravarVivos();
 
-  child.on('error', e => {
-    reg.erro = e.message;
-    try { fs.appendFileSync(arquivo, 'ERRO: ' + e.message + '\n'); } catch (_) {}
-  });
-  child.on('exit', code => {
-    try { fs.appendFileSync(arquivo, `— processo encerrou (código ${code}) —\n`); } catch (_) {}
-    reg.encerrado = { code, quando: Date.now() };
-    gravarVivos();
-    // guarda por um tempo para o usuário conseguir ler o que houve
-    setTimeout(() => { if (vivos.get(id) === reg) { vivos.delete(id); gravarVivos(); } }, 60000);
-  });
-
   console.log(`  ▶ ${id}: ${s.comando} ${(s.args || []).join(' ')}  (${s.pasta})`);
   return { ok: true };
+}
+
+/** aspas no estilo Win32 (CommandLineToArgvW), pra um argumento virar um
+    token só mesmo com espaço ou aspas dentro — mesmo algoritmo que o
+    próprio Windows usa pra descompor a linha de comando de volta. */
+function aspasWin(a) {
+  a = String(a);
+  if (a === '') return '""';
+  if (!/[\s"]/.test(a)) return a;
+  let r = '"';
+  for (let i = 0; i < a.length; ) {
+    let bs = 0;
+    while (i < a.length && a[i] === '\\') { bs++; i++; }
+    if (i === a.length) { r += '\\'.repeat(bs * 2); }
+    else if (a[i] === '"') { r += '\\'.repeat(bs * 2 + 1) + '"'; i++; }
+    else { r += '\\'.repeat(bs) + a[i]; i++; }
+  }
+  return r + '"';
+}
+/** aspas de string literal do PowerShell (single-quoted — sem interpolação) */
+const aspasPs = (s) => "'" + String(s).replace(/'/g, "''") + "'";
+
+/* No Windows, child_process.spawn(detached:true, windowsHide:true) NÃO
+   solta de verdade o filho do console escondido do escritório: de vez em
+   quando ele cai sozinho com STATUS_CONTROL_C_EXIT, sem nenhum Ctrl+C real
+   — é o mesmo efeito que já tirava o PRÓPRIO escritório do ar quando subia
+   preso à sessão de quem o ligou (resolvido ali subindo via atalho da
+   Inicialização do Windows, que usa WScript.Shell.Run em vez de spawn).
+   Aqui a saída é o mesmo tipo de lançador, só que via Start-Process do
+   PowerShell (que por baixo também passa pelo ShellExecute, não pelo
+   CreateProcess do processo atual) — o filho nasce fora da nossa árvore de
+   console por completo, e não tem mais o que o Ctrl+C fantasma alcançar. */
+async function subirNoWindows(s, arquivo) {
+  let comando = s.comando, args = s.args || [];
+  if (comando === 'npm' || comando === 'npx') {
+    const cli = path.join(path.dirname(process.execPath), 'node_modules', 'npm',
+                           'bin', comando === 'npx' ? 'npx-cli.js' : 'npm-cli.js');
+    if (fs.existsSync(cli)) { args = [cli, ...args]; comando = process.execPath; }
+  }
+  const linhaArgs = args.map(aspasWin).join(' ');
+  const arquivoErro = arquivo.replace(/\.log$/i, '') + '.err.log';
+  // Start-Process não deixa redirecionar saída e erro pro MESMO arquivo —
+  // por isso dois arquivos; o escritório funde os dois ao mostrar o log.
+  const setEnv = Object.entries(s.env || {})
+    .map(([k, v]) => `$env:${k} = ${aspasPs(String(v))};`).join(' ');
+  const ps = `${setEnv} $p = Start-Process -FilePath ${aspasPs(comando)} ` +
+             `-ArgumentList ${aspasPs(linhaArgs)} -WorkingDirectory ${aspasPs(s.pasta)} ` +
+             `-RedirectStandardOutput ${aspasPs(arquivo)} -RedirectStandardError ${aspasPs(arquivoErro)} ` +
+             `-WindowStyle Hidden -PassThru; Write-Output $p.Id`;
+
+  const r = await new Promise(resolve => {
+    let ph;
+    try {
+      ph = spawn('powershell.exe',
+        ['-NoProfile', '-NonInteractive', '-Command', ps],
+        { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    } catch (e) { return resolve({ saida: '', erro: e.message }); }
+    let saida = '', erro = '';
+    ph.stdout.on('data', d => saida += d);
+    ph.stderr.on('data', d => erro += d);
+    ph.on('error', e => resolve({ saida: '', erro: e.message }));
+    /* 'close' espera o cano de stdio fechar — mas o Start-Process (sem
+       UseShellExecute, por causa do redirecionamento pro arquivo) deixa o
+       PROCESSO FILHO herdar esse mesmo cano, e esse filho fica de pé pra
+       sempre: o cano nunca fecha e 'close' nunca dispara. 'exit' já basta,
+       já que o powershell só escreve uma linha antes de sair. */
+    ph.on('exit', () => resolve({ saida: saida.trim(), erro: erro.trim() }));
+  });
+  const pid = Number(r.saida);
+  if (!pid) return { ok: false, motivo: 'não consegui lançar o processo' + (r.erro ? ': ' + r.erro : '') };
+  return { ok: true, pid };
 }
 
 function desligar(id) {
@@ -424,7 +510,9 @@ function desligar(id) {
   try {
     if (process.platform === 'win32') {
       // o dev.mjs desses projetos abre filhos; taskkill derruba a árvore toda
-      spawn('taskkill', ['/pid', String(p.pid), '/t', '/f'], { stdio: 'ignore' });
+      // windowsHide: sem console herdado (escritório sobe sem janela), o
+      // taskkill abriria uma janela própria do nada se não pedir pra escondê-la
+      spawn('taskkill', ['/pid', String(p.pid), '/t', '/f'], { stdio: 'ignore', windowsHide: true });
     } else {
       process.kill(-p.pid, 'SIGTERM');
     }
