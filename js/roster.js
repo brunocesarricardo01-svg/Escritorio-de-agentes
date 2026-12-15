@@ -465,6 +465,9 @@ const ROSTER = (() => {
     { key: 'vision-chief', name: 'Vision Chief', role: 'Strategic Vision & Executive Leadership Orchestrator', emoji: '👔', cat: 'sugerido', dept: 'mkt-direcao',
       desc: 'CEO virtual: visão estratégica, síntese executiva e a pergunta que ninguém fez ainda.',
       why: 'Perspectiva de C-level dedicada, via squad C-Level Squad do Xquads.' },
+    { key: 'xquads-chief', name: 'Xander', role: 'Xquads Chief — Meta-Orquestrador', emoji: '🎯', cat: 'sugerido', dept: 'mkt-direcao',
+      desc: 'Meta-orquestrador de todos os squads do Xquads: diagnostica a demanda e ativa o chefe do squad certo — nunca executa o trabalho ele mesmo.',
+      why: 'Porta de entrada única do Xquads quando não se sabe (ou não se disse) qual squad chamar.' },
 
     /* ---------- MARKETING — CONSELHO CONSULTIVO ---------- */
     { key: 'board-chair', name: 'Board Chair', role: 'Advisory Board Orchestrator — Strategic Facilitation & Wisdom Synthesis', emoji: '🏛️', cat: 'sugerido', dept: 'mkt-conselho',
