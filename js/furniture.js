@@ -73,8 +73,51 @@ const FURN = (() => {
       }
     }
 
-    for (const id of world.DEPT_IDS)
-      montaEstacoesDept(world.ROOMS[id], PREFIXO_MESA[id] || id.slice(0, 3).toUpperCase());
+    /* ---------- DECORAÇÃO TEMÁTICA POR DEPARTAMENTO ----------
+       Dois itens por sala, encostados nos cantos da faixa de cima (perto
+       da placa de entrada), sem invadir a grade de 12 estações nem o
+       vão da porta. Cada depto tem a cara do que faz de verdade. */
+    const DEPT_DECOR = {
+      fiscal: (x1, y1) => [
+        { t: 'fileCabinet', x: x1 + 1.4, y: y1 + 1.2, hue: 200 },
+        { t: 'ledgerStack', x: x1 + 23.4, y: y1 + 1.4 }
+      ],
+      planejamento: (x1, y1) => [
+        { t: 'whiteboard', x: x1 + 1.6, y: y1 + 0.6, w: 4.2 },
+        { t: 'fileCabinet', x: x1 + 23.4, y: y1 + 1.2, hue: 160 }
+      ],
+      societario: (x1, y1) => [
+        { t: 'bookshelf', x: x1 + 1.2, y: y1 + 0.6, w: 4.6 },
+        { t: 'bookshelf', x: x1 + 21.0, y: y1 + 0.6, w: 4.6 }
+      ],
+      pessoal: (x1, y1) => [
+        { t: 'corkboard', x: x1 + 1.6, y: y1 + 0.6, w: 3.6 },
+        { t: 'ledgerStack', x: x1 + 23.4, y: y1 + 1.4 }
+      ],
+      contabil: (x1, y1) => [
+        { t: 'ledgerStack', x: x1 + 1.4, y: y1 + 1.4 },
+        { t: 'ledgerStack', x: x1 + 23.4, y: y1 + 1.4 }
+      ],
+      relacionamento: (x1, y1) => [
+        { t: 'headsetStand', x: x1 + 1.6, y: y1 + 1.2, hue: 210 },
+        { t: 'corkboard', x: x1 + 22.6, y: y1 + 0.6, w: 3.6 }
+      ]
+    };
+    function montaDecorDept(room, { add, block }) {
+      const fab = DEPT_DECOR[room.id];
+      if (!fab) return;
+      for (const o of fab(room.x1, room.y1)) {
+        const w = o.w || 1.2, d = o.d || 0.9;
+        add(Object.assign({ accent: room.accent }, o, { w, d }));
+        block(o.x, o.y, w, d);
+      }
+    }
+
+    for (const id of world.DEPT_IDS) {
+      const room = world.ROOMS[id];
+      montaEstacoesDept(room, PREFIXO_MESA[id] || id.slice(0, 3).toUpperCase());
+      montaDecorDept(room, { add, block });
+    }
 
     montarEspeciais({ add, block, cadeira, world, workSlots, restSlots, meetSlots });
 
@@ -246,7 +289,9 @@ const FURN = (() => {
   const ALTURA_CACHE = {
     chairGamer: 78, chairBoss: 84, chairSimple: 58, expositor: 96,
     pilhaCaixas: 118, poolTable: 56, foosball: 52, sofa: 60,
-    rug: 12, lowTable: 40, cooler: 64
+    rug: 12, lowTable: 40, cooler: 64,
+    fileCabinet: 76, bookshelf: 80, corkboard: 86, ledgerStack: 50,
+    whiteboard: 86
   };
   const ESC_CACHE = 2;
   const cacheMovel = new Map();
@@ -603,6 +648,120 @@ const FURN = (() => {
         c.textAlign = 'center'; c.font = "700 8px 'Barlow Semi Condensed', sans-serif";
         c.fillStyle = ISO.rgba(neon, .95); c.fillText(o.label, len / 2, 6);
       });
+    },
+
+    /* ================= ARMÁRIO DE ARQUIVO (Fiscal/Planejamento) ================= */
+    fileCabinet(ctx, o) {
+      const { x, y, w, d } = o;
+      const neon = ISO.hsl(o.hue || 200, 70, 55);
+      ISO.shadow(ctx, x + w / 2, y + d / 2, .7, .28);
+      ISO.box(ctx, x, y, w, d, 62, 0, '#3a3d44', { top: '#484c54' });
+      for (let i = 0; i < 3; i++) {
+        const gy = 8 + i * 18;
+        ISO.plane(ctx, x + .08, y + d + .01, w - .16, .02, gy + 14, 'rgba(0,0,0,.18)');
+        faceY(ctx, x + .08, y + d, w - .16, gy + 14, (c, len) => {
+          c.fillStyle = 'rgba(255,255,255,.07)'; c.fillRect(0, 0, len, 12);
+          c.fillStyle = ISO.rgba(neon, .55); c.fillRect(len / 2 - 6, 4, 12, 3);
+        });
+      }
+    },
+
+    /* ================= ESTANTE DE LIVROS (Societário) ================= */
+    bookshelf(ctx, o) {
+      const { x, y, w, d } = o;
+      ISO.shadow(ctx, x + w / 2, y + d / 2, w * .5, .26);
+      ISO.box(ctx, x, y, w, d, 70, 0, '#2a2016', { top: '#3a2c1c' });
+      const cores = ['#8a2e2e', '#2b5a8a', '#2f6b3f', '#8a6e2e', '#4a3b8a', '#6b2e5a'];
+      for (let row = 0; row < 2; row++) {
+        const rz = 10 + row * 28;
+        faceY(ctx, x + .1, y + d, w - .2, rz + 22, (c, len) => {
+          c.fillStyle = 'rgba(0,0,0,.4)'; c.fillRect(0, 0, len, 20);
+          let cx = 3;
+          let i = 0;
+          while (cx < len - 4) {
+            const bw = 3 + (i % 3);
+            c.fillStyle = cores[i % cores.length];
+            c.fillRect(cx, 2, bw, 16);
+            cx += bw + 1.4; i++;
+          }
+        });
+      }
+    },
+
+    /* ================= MURAL DE AVISOS (Pessoal/Relacionamento) ================= */
+    corkboard(ctx, o) {
+      const { x, y, w } = o;
+      ISO.shadow(ctx, x + w / 2, y + .45, w * .5, .24);
+      ISO.box(ctx, x + w / 2 - .05, y + .35, .1, .1, 44, 0, '#2a2a2c');
+      faceY(ctx, x, y + .4, w, 76, (c, len) => {
+        c.fillStyle = '#9c7a4f'; c.fillRect(0, 0, len, 40);
+        c.strokeStyle = 'rgba(0,0,0,.18)'; c.lineWidth = 1;
+        for (let i = 0; i < 14; i++) {
+          c.beginPath(); c.moveTo(Math.random() * len, Math.random() * 40);
+          c.lineTo(Math.random() * len, Math.random() * 40); c.stroke();
+        }
+        const notas = ['#f2e26b', '#8ad1f0', '#f0a5c0', '#aef0a0'];
+        [[4, 4], [len * .42, 7], [len * .68, 3], [len - 26, 9], [len * .22, 20]].forEach((p, i) => {
+          c.fillStyle = notas[i % notas.length];
+          c.save(); c.translate(p[0] + 9, p[1] + 7); c.rotate((i % 2 ? 1 : -1) * .08);
+          c.fillRect(-9, -7, 18, 14); c.restore();
+        });
+      });
+    },
+
+    /* ================= PILHA DE LIVROS-RAZÃO (Contábil) ================= */
+    ledgerStack(ctx, o) {
+      const { x, y } = o;
+      ISO.shadow(ctx, x + .5, y + .4, .6, .26);
+      ISO.box(ctx, x, y, 1, .8, 22, 0, '#232326', { top: '#2f2f33' });
+      const cores = ['#2b5a8a', '#6b2e2e', '#2f6b3f'];
+      cores.forEach((c, i) => {
+        ISO.box(ctx, x + .08 + i * .01, y + .08 - i * .01, .78 - i * .06, .6 - i * .04,
+                7, 22 + i * 8, c, { top: ISO.shade(c, .2) });
+      });
+      ISO.box(ctx, x + .62, y - .02, .3, .22, 3, 46, '#17181c', { top: '#26282c' });
+    },
+
+    /* ================= QUADRO BRANCO (Planejamento) ================= */
+    whiteboard(ctx, o) {
+      const { x, y, w } = o;
+      ISO.shadow(ctx, x + w / 2, y + .45, w * .5, .24);
+      ISO.box(ctx, x - .05, y + .35, .1, .1, 58, 0, '#8e97ab');
+      ISO.box(ctx, x + w - .05, y + .35, .1, .1, 58, 0, '#8e97ab');
+      faceY(ctx, x, y + .4, w, 74, (c, len) => {
+        c.fillStyle = '#f4f6fa'; c.fillRect(0, 0, len, 38);
+        c.strokeStyle = 'rgba(20,24,32,.15)'; c.lineWidth = 1; c.strokeRect(1, 1, len - 2, 36);
+        c.strokeStyle = 'rgba(31,111,99,.7)'; c.lineWidth = 1.6;
+        c.beginPath();
+        [.3, .22, .26, .14, .18, .08].forEach((v, i) => {
+          const px = 6 + i * (len - 12) / 5, py = 34 - v * 80;
+          i ? c.lineTo(px, py) : c.moveTo(px, py);
+        });
+        c.stroke();
+        const barCores = ['#1f6f63', '#2b5a8a', '#b8620a'];
+        barCores.forEach((bc, i) => {
+          const bw = (len - 16) / 6, bx = 6 + (i * 2 + .3) * bw;
+          const bh = 6 + i * 5;
+          c.fillStyle = ISO.rgba(bc, .55); c.fillRect(bx, 34 - bh, bw * .8, bh);
+        });
+      });
+    },
+
+    /* ================= ESTAÇÃO DE ATENDIMENTO (Relacionamento) ================= */
+    headsetStand(ctx, o, t) {
+      const { x, y } = o;
+      const neon = ISO.hsl(o.hue || 210, 85, 58);
+      ISO.shadow(ctx, x + .5, y + .4, .6, .26);
+      ISO.box(ctx, x + .3, y + .25, .4, .35, 30, 0, '#26282c', { top: '#34363b' });
+      ISO.cyl(ctx, x + .5, y + .42, .035, 20, 30, '#8e97ab');
+      ctx.strokeStyle = '#1b1d21'; ctx.lineWidth = 2.4; ctx.lineCap = 'round';
+      const pc = S(x + .5, y + .42, 50);
+      ctx.beginPath(); ctx.arc(pc.x, pc.y, 11, Math.PI * .15, Math.PI * .85); ctx.stroke();
+      ISO.cyl(ctx, x + .5, y + .42, .1, 7, 44, '#1f232b');
+      ISO.cyl(ctx, x + .5, y + .42, .1, 7, 56, '#1f232b');
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      ISO.glow(ctx, pc.x, pc.y - 4, 26, neon, .22 + .1 * Math.sin(t * 1.6));
+      ctx.restore();
     },
 
     elevator(ctx, o, t) {

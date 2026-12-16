@@ -21,6 +21,15 @@ const WORLD = (() => {
   const FLOOR_WARM = ['#f3eee4', '#e8e0cf'];
   const FLOOR_FORM = ['#f2f3f5', '#e6e8eb'];
 
+  /* leves variações de piso por departamento — mesma luminosidade do
+     FLOOR_OPS, só um fiapo de matiz pra bater o olho e já saber a sala. */
+  const FLOOR_FISCAL = ['#f1f4f7', '#e4e9ed'];
+  const FLOOR_PLAN   = ['#eef4f2', '#e0ebe7'];
+  const FLOOR_SOC    = ['#f5f2ec', '#e9e3d6'];
+  const FLOOR_PES    = ['#f6f1ec', '#ebe2d8'];
+  const FLOOR_CONT   = ['#f0f2f5', '#e3e6ea'];
+  const FLOOR_REL    = ['#f6f0ec', '#ebe0d8'];
+
   /* ===========================================================
      FÁBRICA — recebe a planta (W,H,ROOMS,DOORS,DEPT_IDS,SIGNS,SPAWN) e
      devolve um andar completo, com o mesmo motor de desenho de sempre.
@@ -268,6 +277,7 @@ const WORLD = (() => {
       else if (s.kind === 'equipe')  signEquipe(c, len, t, rgbOn, def);
       else if (s.kind === 'eventos') signEventos(c, len, rgbOn);
       else if (s.kind === 'quadro')  signQuadro(c, len);
+      else if (s.kind === 'dept')    signDept(c, len, t, rgbOn, ROOMS[s.deptId]);
     }
 
     const cachePlaca = new Map();
@@ -436,6 +446,48 @@ const WORLD = (() => {
     });
   }
 
+  /** placa de entrada de departamento: ícone + nome + frase do que a sala faz. */
+  function quebraLinha(c, txt, maxW) {
+    const palavras = String(txt || '').split(' ');
+    const linhas = []; let atual = '';
+    for (const p of palavras) {
+      const tst = atual ? atual + ' ' + p : p;
+      if (c.measureText(tst).width > maxW && atual) { linhas.push(atual); atual = p; }
+      else atual = tst;
+    }
+    if (atual) linhas.push(atual);
+    return linhas;
+  }
+
+  function signDept(c, len, t, rgbOn, room) {
+    if (!room) return;
+    const x0 = 8, y0 = 10, w = len - 16, h = 88;
+    c.fillStyle = 'rgba(255,255,255,.95)';
+    ISO.rrect(c, x0, y0, w, h, 8); c.fill();
+    c.strokeStyle = ISO.rgba(room.accent, .4); c.lineWidth = 1.6; c.stroke();
+
+    c.textBaseline = 'middle'; c.textAlign = 'left';
+    c.font = "26px sans-serif";
+    c.fillText(room.icon || '🗂️', x0 + 10, y0 + 24);
+
+    c.font = "800 12.5px 'Barlow Semi Condensed', sans-serif";
+    c.fillStyle = '#17181c'; c.letterSpacing = '1px';
+    c.fillText((room.short || room.name || '').toUpperCase(), x0 + 38, y0 + 15);
+    c.letterSpacing = '0px';
+
+    c.strokeStyle = ISO.rgba(room.accent, .45); c.lineWidth = 2;
+    c.beginPath(); c.moveTo(x0 + 38, y0 + 27); c.lineTo(x0 + 38 + 26, y0 + 27); c.stroke();
+
+    c.font = "500 9.5px 'Barlow Semi Condensed', sans-serif";
+    c.fillStyle = 'rgba(40,42,48,.78)';
+    const linhas = quebraLinha(c, room.desc || '', w - 20);
+    linhas.slice(0, 3).forEach((ln, i) => c.fillText(ln, x0 + 12, y0 + 44 + i * 13));
+
+    const amp = rgbOn ? (.5 + .5 * Math.abs(Math.sin(t * .9))) : .75;
+    c.fillStyle = ISO.rgba(room.accent, .55);
+    c.fillRect(x0 + 12, y0 + h - 10, (w - 24) * amp, 2.5);
+  }
+
   function signNome(c, len, y0, h, rgbOn, subtitulo) {
     const E = window.ESCRITORIO || {};
     const nome = String(E.nome || 'Escritório de Agentes').toUpperCase();
@@ -470,39 +522,39 @@ const WORLD = (() => {
       desc: 'Sua sala. Piso de madeira, troféu, quadro de ideias e duas estações premium.'
     },
     fiscal: {
-      id: 'fiscal', name: 'FISCAL & TRIBUTÁRIO', short: 'Fiscal',
+      id: 'fiscal', name: 'FISCAL & TRIBUTÁRIO', short: 'Fiscal', icon: '🧾',
       bx: 33, by: 0, bw: 30, bh: 19, x1: 34, y1: 1, x2: 61, y2: 17,
-      accent: '#2b2d31', floorA: FLOOR_OPS[0], floorB: FLOOR_OPS[1],
+      accent: '#2b2d31', floorA: FLOOR_FISCAL[0], floorB: FLOOR_FISCAL[1],
       desc: 'Apuração de impostos, SPED e conferência de guias — o motor fiscal da GFI.'
     },
     planejamento: {
-      id: 'planejamento', name: 'PLANEJAMENTO TRIBUTÁRIO & CONSULTORIA', short: 'Planejamento',
+      id: 'planejamento', name: 'PLANEJAMENTO TRIBUTÁRIO & CONSULTORIA', short: 'Planejamento', icon: '📈',
       bx: 66, by: 0, bw: 30, bh: 19, x1: 67, y1: 1, x2: 94, y2: 17,
-      accent: '#44474c', floorA: FLOOR_OPS[0], floorB: FLOOR_OPS[1],
+      accent: '#1f6f63', floorA: FLOOR_PLAN[0], floorB: FLOOR_PLAN[1],
       desc: 'Regime tributário, recuperação de créditos e reforma CBS/IBS — onde a estratégia nasce.'
     },
     societario: {
-      id: 'societario', name: 'SOCIETÁRIO & JURÍDICO', short: 'Societário',
+      id: 'societario', name: 'SOCIETÁRIO & JURÍDICO', short: 'Societário', icon: '⚖️',
       bx: 0, by: 22, bw: 30, bh: 19, x1: 1, y1: 23, x2: 28, y2: 39,
-      accent: '#3b3e43', floorA: FLOOR_OPS[0], floorB: FLOOR_OPS[1],
+      accent: C.woodDk, floorA: FLOOR_SOC[0], floorB: FLOOR_SOC[1],
       desc: 'Abertura, alteração e baixa de empresas, due diligence e resposta a fiscalização.'
     },
     pessoal: {
-      id: 'pessoal', name: 'DEPARTAMENTO PESSOAL — RH & FOLHA', short: 'Pessoal',
+      id: 'pessoal', name: 'DEPARTAMENTO PESSOAL — RH & FOLHA', short: 'Pessoal', icon: '👥',
       bx: 33, by: 22, bw: 30, bh: 19, x1: 34, y1: 23, x2: 61, y2: 39,
-      accent: '#55585d', floorA: FLOOR_OPS[0], floorB: FLOOR_OPS[1],
+      accent: '#b8620a', floorA: FLOOR_PES[0], floorB: FLOOR_PES[1],
       desc: 'Folha, admissão, férias, 13º e eSocial — quem cuida de cada colaborador do cliente.'
     },
     contabil: {
-      id: 'contabil', name: 'CONTÁBIL & FECHAMENTO', short: 'Contábil',
+      id: 'contabil', name: 'CONTÁBIL & FECHAMENTO', short: 'Contábil', icon: '📒',
       bx: 66, by: 22, bw: 30, bh: 19, x1: 67, y1: 23, x2: 94, y2: 39,
-      accent: '#2b2d31', floorA: FLOOR_OPS[0], floorB: FLOOR_OPS[1],
+      accent: '#2b2d31', floorA: FLOOR_CONT[0], floorB: FLOOR_CONT[1],
       desc: 'Fechamento mensal, conciliações, balancete e plano de contas — o livro-caixa da casa.'
     },
     relacionamento: {
-      id: 'relacionamento', name: 'RELACIONAMENTO, COBRANÇA & FINANCEIRO', short: 'Relacionamento',
+      id: 'relacionamento', name: 'RELACIONAMENTO, COBRANÇA & FINANCEIRO', short: 'Relacionamento', icon: '🤝',
       bx: 0, by: 44, bw: 30, bh: 19, x1: 1, y1: 45, x2: 28, y2: 61,
-      accent: '#44474c', floorA: FLOOR_OPS[0], floorB: FLOOR_OPS[1],
+      accent: '#1f5fd0', floorA: FLOOR_REL[0], floorB: FLOOR_REL[1],
       desc: 'Fluxo de caixa, cobrança de honorários e o relacionamento do dia a dia com o cliente.'
     },
     lounge: {
@@ -538,7 +590,17 @@ const WORLD = (() => {
     { o: 'n', x: 36, y: 0, len: 10, kind: 'equipe'   },
     { o: 'n', x: 88, y: 0, len: 14, kind: 'nome'     },
     { o: 'n', x: 2,  y: 0, len: 9,  kind: 'eventos'  },
-    { o: 'w', x: 0,  y: 3, len: 8,  kind: 'quadro'   }
+    { o: 'w', x: 0,  y: 3, len: 8,  kind: 'quadro'   },
+
+    /* placas de entrada dos departamentos — na parede (vidro) que dá
+       para o corredor principal, ao lado da porta de cada sala (sem
+       cobrir o vão da porta, que não é parede e cortaria a placa). */
+    { o: 'n', x: 51, y: 18, len: 9, kind: 'dept', deptId: 'fiscal'         },
+    { o: 'n', x: 84, y: 18, len: 9, kind: 'dept', deptId: 'planejamento'  },
+    { o: 'n', x: 18, y: 22, len: 9, kind: 'dept', deptId: 'societario'   },
+    { o: 'n', x: 51, y: 22, len: 9, kind: 'dept', deptId: 'pessoal'      },
+    { o: 'n', x: 84, y: 22, len: 9, kind: 'dept', deptId: 'contabil'     },
+    { o: 'n', x: 18, y: 44, len: 9, kind: 'dept', deptId: 'relacionamento' }
   ];
   const DEF_TERREO = {
     nome: 'Térreo', subtitulo: '', andar: 'terreo',

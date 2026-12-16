@@ -928,7 +928,7 @@ function openAgent(id) {
 
   $('#f-shuffle').addEventListener('click', () => {
     const keep = a.look.uniforme;
-    a.look = AVATAR.makeLook(a.id + Math.random(), { uniforme: keep });
+    a.look = AVATAR.makeLook(a.id + Math.random(), Object.assign(ROSTER.deptHints(a.dept, a.id), { uniforme: keep }));
     paint();
   });
   $('#f-sis').addEventListener('click', () => { closeModal(); abrirMonitor(a); });

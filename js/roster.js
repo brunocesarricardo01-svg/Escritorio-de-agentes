@@ -8,6 +8,27 @@ const ROSTER = (() => {
 
   const KEY = 'escritorio-agentes-v1';
 
+  /* ---------- roupa por departamento ----------
+     cor do crachá bate com a identidade visual da sala (mesmo accent das
+     placas/piso em world.js), e cada depto tem sua própria chance de
+     blazer — Societário/Planejamento mais de terno, o resto mais variado. */
+  const DEPT_ACCENT = {
+    fiscal: '#2b2d31', planejamento: '#1f6f63', societario: '#6b4a30',
+    pessoal: '#b8620a', contabil: '#2b2d31', relacionamento: '#1f5fd0',
+    diretoria: '#17181c'
+  };
+  const BLAZER_CHANCE = { societario: 7, planejamento: 6, diretoria: 8 };  // em 10
+  function deptHints(dept, key) {
+    const hints = { badgeColor: DEPT_ACCENT[dept] || null };
+    const chance = BLAZER_CHANCE[dept];
+    if (chance != null) {
+      const blazer = (Math.abs(AVATAR.hash(key + 'blz')) % 10) < chance;
+      hints.blazer = blazer;
+      hints.tie = blazer && (Math.abs(AVATAR.hash(key + 'tie')) % 10) < 6;
+    }
+    return hints;
+  }
+
   /* ===========================================================
      O DONO — o nome vem de data/config.json ("dono")
      =========================================================== */
@@ -262,7 +283,7 @@ const ROSTER = (() => {
       skills: c.skills || null,
       stats: c.stats || null,
       missions: c.missions || null,
-      look: AVATAR.makeLook(c.key, c.look)
+      look: AVATAR.makeLook(c.key, Object.assign(deptHints(c.dept || 'fiscal', c.key), c.look))
     };
   }
 
@@ -333,7 +354,7 @@ const ROSTER = (() => {
       // agente volta com a mesma cara de sempre.
       if (!a.look || !a.look.skin) {
         const base = (c && c.look) || (b && b.look) || {};
-        a.look = AVATAR.makeLook(a.key || a.id, Object.assign({}, base));
+        a.look = AVATAR.makeLook(a.key || a.id, Object.assign(deptHints(a.dept || 'fiscal', a.key || a.id), base));
       }
     }
   }
@@ -376,7 +397,7 @@ const ROSTER = (() => {
       brief: data.brief || '',
       dept: data.dept || 'fiscal', slotId: null, status: 'trabalhando',
       boss: false, locked: false, custom: true,
-      look: AVATAR.makeLook(key, data.look || {})
+      look: AVATAR.makeLook(key, Object.assign(deptHints(data.dept || 'fiscal', key), data.look || {}))
     };
     team.push(a); save();
     return a;
@@ -395,5 +416,5 @@ const ROSTER = (() => {
   const count = (st) => team.filter(a => a.status === st).length;
 
   return { BOSSES, CATALOG, load, save, reset, hire, hireCustom, fire,
-           get, all, isHired, count, fromCatalog };
+           get, all, isHired, count, fromCatalog, deptHints };
 })();

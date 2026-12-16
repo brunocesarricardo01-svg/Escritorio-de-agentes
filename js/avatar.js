@@ -46,6 +46,12 @@ const AVATAR = (() => {
       beard:   (h % 4 === 0) ? 'cavanhaque' : (h % 9 === 0 ? 'cheia' : null),
       tattoo:  (h % 7 === 0),
       cap:     (h % 13 === 0),
+      /* blazer: ~1 em cada 3 por padrão, mas o chamador pode forçar uma
+         chance maior por departamento (ex.: Societário de terno) via hints.
+         gravata só em quem já veste blazer, e nem todo blazer tem uma. */
+      blazer:  (h % 3 === 0),
+      tie:     (h % 3 === 0) && (h % 5 < 3),
+      badgeColor: null,
       uniforme: false
     }, hints);
   }
@@ -142,6 +148,33 @@ const AVATAR = (() => {
     ctx.fillRect(mirror > 0 ? 2 : -11, tTop, 9, tH);
     ctx.restore();
 
+    /* blazer por cima da camisa: duas abas deixando um V aberto no
+       centro — é ali que a gravata (se tiver) aparece. */
+    if (look.blazer && !back) {
+      const bz = ISO.shade(look.pants, .08);
+      ctx.save(); ISO.rrect(ctx, -11, tTop, 22, tH, 6); ctx.clip();
+      ctx.fillStyle = bz;
+      ctx.beginPath();
+      ctx.moveTo(-11, tTop); ctx.lineTo(-2, tTop);
+      ctx.lineTo(-11, tTop + tH * .62); ctx.lineTo(-11, tTop + tH); ctx.closePath(); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(11, tTop); ctx.lineTo(2, tTop);
+      ctx.lineTo(11, tTop + tH * .62); ctx.lineTo(11, tTop + tH); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = ISO.shade(bz, -.25); ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(-2, tTop); ctx.lineTo(-11, tTop + tH * .62);
+      ctx.moveTo(2, tTop); ctx.lineTo(11, tTop + tH * .62);
+      ctx.stroke();
+      ctx.restore();
+      if (look.tie) {
+        ctx.fillStyle = ISO.shade(look.badgeColor || '#7a2e2e', 0);
+        ctx.beginPath();
+        ctx.moveTo(-1.6, tTop + 1); ctx.lineTo(1.6, tTop + 1);
+        ctx.lineTo(1, tTop + tH * .72); ctx.lineTo(0, tTop + tH * .8); ctx.lineTo(-1, tTop + tH * .72);
+        ctx.closePath(); ctx.fill();
+      }
+    }
+
     /* ================= braços ================= */
     const armY  = tTop + 3;
     const armSw = moving ? -swing * 0.85 : 0;
@@ -168,7 +201,7 @@ const AVATAR = (() => {
       ctx.strokeStyle = 'rgba(15,18,28,.6)'; ctx.lineWidth = 1.2;
       ctx.beginPath(); ctx.moveTo(-4, tTop + 1); ctx.lineTo(1, tTop + 11);
       ctx.moveTo(5, tTop + 1); ctx.lineTo(1, tTop + 11); ctx.stroke();
-      rr(ctx, -2.5, tTop + 10, 7, 5, 1.4, '#e9edf8', OUT, 1);
+      rr(ctx, -2.5, tTop + 10, 7, 5, 1.4, look.badgeColor || '#e9edf8', OUT, 1);
     }
 
     /* ================= cabeça ================= */
