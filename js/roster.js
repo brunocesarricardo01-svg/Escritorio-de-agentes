@@ -151,7 +151,7 @@ const ROSTER = (() => {
     { key: 'conciliacao-clientes', name: 'Luciana', role: 'Conciliação — contas a receber', emoji: '👥', cat: 'sugerido', dept: 'contabil',
       desc: 'Concilia o razão de clientes, monta o aging e calcula a PCLD por perda esperada.',
       why: 'Mostra pra onde foi o dinheiro que ainda não entrou.' },
-    { key: 'conciliacao-fornecedores', name: 'Fábio', role: 'Conciliação — contas a pagar', emoji: '📦', cat: 'sugerido', dept: 'contabil', sistema: 'gfi-bpo',
+    { key: 'conciliacao-fornecedores', name: 'Fábio', role: 'Conciliação — contas a pagar', emoji: '📦', cat: 'sugerido', dept: 'contabil', sistema: 'gfi-gestao',
       desc: 'Concilia o razão de fornecedores, pega NF em duplicidade e separa adiantamento e retenção.',
       why: 'O espelho do contas a receber — e igualmente fácil de deixar acumular erro.' },
     { key: 'ativo-imobilizado-depreciacao', name: 'Adriana', role: 'Ativo imobilizado & depreciação', emoji: '🏗️', cat: 'sugerido', dept: 'contabil',
@@ -169,7 +169,7 @@ const ROSTER = (() => {
     { key: 'dre-gerencial', name: 'Roberta', role: 'DRE gerencial', emoji: '📊', cat: 'sugerido', dept: 'contabil',
       desc: 'Monta a DRE gerencial: margem de contribuição, ponto de equilíbrio e comparativo com o orçado.',
       why: 'É a DRE que o empresário realmente usa pra decidir preço e corte de custo.' },
-    { key: 'cadastro-nf', name: 'Daniel', role: 'Cadastro e classificação de NFs', emoji: '🧾', cat: 'sugerido', dept: 'contabil', sistema: 'gfi-bpo',
+    { key: 'cadastro-nf', name: 'Daniel', role: 'Cadastro e classificação de NFs', emoji: '🧾', cat: 'sugerido', dept: 'contabil', sistema: 'gfi-gestao',
       desc: 'Classifica cada NF recebida — CFOP, CST, NCM e retenção — antes de virar lançamento.',
       why: 'Toda apuração começa com a nota bem classificada. Errando aqui, erra tudo depois.' },
 
