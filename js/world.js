@@ -1,11 +1,7 @@
 /* ===========================================================
-   world.js — as plantas do GFI HQ Unificado.
-
-   Dois andares de verdade, cada um com a própria grade: o Térreo
-   (BPO fiscal/contábil) e o 1º Andar (Software House). criarAndar()
-   é uma fábrica — o mesmo desenho (paredes, piso, placas, portas)
-   serve pros dois, só muda a planta (salas/portas/placas) que entra.
-   app.js troca qual das duas instâncias está "no ar" (WORLD.ANDAR.WORLD).
+   world.js — a planta do escritório de Gestão (Térreo BPO fiscal/
+   contábil). criarAndar() é a fábrica que desenha paredes, piso,
+   placas e portas a partir das salas/portas/placas definidas abaixo.
    =========================================================== */
 const WORLD = (() => {
 
@@ -552,88 +548,9 @@ const WORLD = (() => {
     ruasH: [20, 42], ruasV: [31, 64]
   };
 
-  /* ===========================================================
-     PLANTA — 1º ANDAR (Software House). Grade compacta própria:
-     3 colunas x 5 linhas (11 departamentos + a reunião e o lounge
-     deste andar), bem mais curta que esticar o térreo pra baixo.
-     =========================================================== */
-  const DEPT_IDS_SH = [
-    'sh-direcao', 'sh-marketing', 'sh-comercial', 'sh-discovery',
-    'sh-produto', 'sh-engenharia', 'sh-qa', 'sh-plataforma',
-    'sh-seguranca', 'sh-projetos', 'sh-cs'
-  ];
-  function salaSH(col, row, id, nome, curto, accent, desc) {
-    const bx = [0, 33, 66][col], by = [0, 22, 44, 66, 88][row];
-    return {
-      id, name: nome, short: curto, bx, by, bw: 30, bh: 19,
-      x1: bx + 1, y1: by + 1, x2: bx + 28, y2: by + 17,
-      accent, floorA: FLOOR_OPS[0], floorB: FLOOR_OPS[1], desc
-    };
-  }
-  const ROOMS_SH = {
-    'sh-direcao':    salaSH(0, 0, 'sh-direcao',    'SOFTWARE HOUSE — DIREÇÃO',    'Direção',    '#c9960e', 'CEO, inteligência de estado e governança de dados.'),
-    'sh-produto':    salaSH(1, 0, 'sh-produto',    'SOFTWARE HOUSE — PRODUTO',    'Produto',    '#a855f7', 'Product strategy, UX e IA embarcada nos produtos financeiros.'),
-    'sh-seguranca':  salaSH(2, 0, 'sh-seguranca',  'SOFTWARE HOUSE — SEGURANÇA',  'Segurança',  '#ef4444', 'Criptografia, OAuth2, threat modeling e conformidade LGPD.'),
-    'sh-marketing':  salaSH(0, 1, 'sh-marketing',  'SOFTWARE HOUSE — MARKETING',  'Marketing',  '#ec4899', 'GTM, inteligência de mercado, growth, pricing e pesquisa.'),
-    'sh-engenharia': salaSH(1, 1, 'sh-engenharia', 'SOFTWARE HOUSE — ENGENHARIA', 'Engenharia', '#06b6d4', 'Backend, frontend, integrações, BI e plataforma SaaS do SGF.'),
-    'sh-projetos':   salaSH(2, 1, 'sh-projetos',   'SOFTWARE HOUSE — PROJETOS',   'Projetos',   '#8b5cf6', 'Cronograma, capacidade, dependências e status de entregas.'),
-    'sh-comercial':  salaSH(0, 2, 'sh-comercial',  'SOFTWARE HOUSE — COMERCIAL',  'Comercial',  '#f97316', 'Qualificação, demonstração, proposta e fechamento de contrato.'),
-    'sh-qa':         salaSH(1, 2, 'sh-qa',         'SOFTWARE HOUSE — QA',         'QA',         '#22d3ee', 'Mutation testing, CI/CD e poder de veto sobre qualquer merge.'),
-    'sh-cs':         salaSH(2, 2, 'sh-cs',         'SOFTWARE HOUSE — CS',         'CS',         '#10b981', 'Implantação, migração, treinamento e sucesso do cliente do SGF.'),
-    'sh-discovery':  salaSH(0, 3, 'sh-discovery',  'SOFTWARE HOUSE — DISCOVERY',  'Discovery',  '#84cc16', 'Entrevistas, mapeamento de processos e requisitos antes de construir.'),
-    'sh-plataforma': salaSH(1, 3, 'sh-plataforma', 'SOFTWARE HOUSE — PLATAFORMA', 'Plataforma', '#64748b', 'Deploy, VPS, Docker, monitoramento e resposta a incidentes.'),
-    reuniao: {
-      id: 'reuniao', name: 'SALA DE REUNIÃO', short: 'Reunião',
-      bx: 66, by: 66, bw: 30, bh: 19, x1: 67, y1: 67, x2: 94, y2: 83,
-      accent: '#2b2d31', floorA: FLOOR_FORM[0], floorB: FLOOR_FORM[1],
-      desc: 'Mesa de reunião da Software House — daily, review e alinhamento com a direção.'
-    },
-    lounge: {
-      id: 'lounge', name: 'DESCANSO & LOUNGE', short: 'Lounge',
-      bx: 33, by: 88, bw: 30, bh: 19, x1: 34, y1: 89, x2: 61, y2: 105,
-      accent: C.wood, floorA: FLOOR_WARM[0], floorB: FLOOR_WARM[1],
-      desc: 'Sala de descanso da Software House. Sofás, TV e café.'
-    },
-    corredor: {
-      id: 'corredor', name: 'RECEPÇÃO & CIRCULAÇÃO', short: 'Corredor',
-      accent: '#6b6e73', floorA: '#eff0f2', floorB: '#e3e5e8',
-      desc: 'Recepção, elevador e as ruas internas deste andar.'
-    }
-  };
-  const DOORS_SH = [
-    { x: 14, y: 18, o: 'h' }, { x: 15, y: 18, o: 'h' },   // sh-direcao  -> rua 19-21
-    { x: 47, y: 18, o: 'h' }, { x: 48, y: 18, o: 'h' },   // sh-produto  -> rua 19-21
-    { x: 80, y: 18, o: 'h' }, { x: 81, y: 18, o: 'h' },   // sh-seguranca-> rua 19-21
-
-    { x: 14, y: 22, o: 'h' }, { x: 15, y: 22, o: 'h' },   // sh-marketing  -> rua 19-21
-    { x: 47, y: 22, o: 'h' }, { x: 48, y: 22, o: 'h' },   // sh-engenharia -> rua 19-21
-    { x: 80, y: 22, o: 'h' }, { x: 81, y: 22, o: 'h' },   // sh-projetos   -> rua 19-21
-
-    { x: 14, y: 44, o: 'h' }, { x: 15, y: 44, o: 'h' },   // sh-comercial -> rua 41-43
-    { x: 47, y: 44, o: 'h' }, { x: 48, y: 44, o: 'h' },   // sh-qa        -> rua 41-43
-    { x: 80, y: 44, o: 'h' }, { x: 81, y: 44, o: 'h' },   // sh-cs        -> rua 41-43
-
-    { x: 14, y: 66, o: 'h' }, { x: 15, y: 66, o: 'h' },   // sh-discovery  -> rua 63-65
-    { x: 47, y: 66, o: 'h' }, { x: 48, y: 66, o: 'h' },   // sh-plataforma -> rua 63-65
-    { x: 80, y: 66, o: 'h' }, { x: 81, y: 66, o: 'h' },   // reuniao       -> rua 63-65
-
-    { x: 47, y: 88, o: 'h' }, { x: 48, y: 88, o: 'h' }    // lounge -> rua 85-87
-  ];
-  const SIGNS_SH = [
-    { o: 'n', x: 2,  y: 0,  len: 9,  kind: 'equipe' },
-    { o: 'n', x: 68, y: 0,  len: 16, kind: 'nome'   }
-  ];
-  const DEF_SH = {
-    nome: 'Software House', subtitulo: 'quem constrói o SGF', andar: 'sh',
-    W: 112, H: 108, ROOMS: ROOMS_SH, DOORS: DOORS_SH,
-    DEPT_IDS: DEPT_IDS_SH, SIGNS: SIGNS_SH,
-    SPAWN: { x: 109, y: 54 },
-    ruasH: [20, 42, 64, 86], ruasV: [31, 64]
-  };
 
   const TERREO = criarAndar(DEF_TERREO);
-  const SH = criarAndar(DEF_SH);
-  const ANDARES = { terreo: TERREO, sh: SH };
+  const ANDARES = { terreo: TERREO };
 
   /* O WORLD que o resto do app usa (js/furniture.js, js/app.js) continua
      um objeto "achatado" — WORLD.ROOMS, WORLD.W, WORLD.kindAt(...) — exatamente
@@ -644,14 +561,7 @@ const WORLD = (() => {
   const WORLD_PUBLIC = Object.assign({}, TERREO, {
     ANDARES,
     andarId: 'terreo',
-    TERREO_DEPTS: DEPT_IDS_TERREO,
-    SH_DEPTS: DEPT_IDS_SH,
-    trocarAndar(id) {
-      if (!ANDARES[id] || id === WORLD_PUBLIC.andarId) return false;
-      Object.assign(WORLD_PUBLIC, ANDARES[id]);
-      WORLD_PUBLIC.andarId = id;
-      return true;
-    }
+    TERREO_DEPTS: DEPT_IDS_TERREO
   });
   return WORLD_PUBLIC;
 })();

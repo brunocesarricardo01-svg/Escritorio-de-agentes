@@ -84,7 +84,7 @@ class Actor {
     // a Software House), o escritório parecia vazio por minutos enquanto
     // todo mundo ainda estava andando do elevador até a estação.
     if (agent.status === 'trabalhando' && agent.slotId && !agent.boss) {
-      const todas = [...FURN.TODOS.terreo.workSlots, ...FURN.TODOS.sh.workSlots];
+      const todas = FURN.TODOS.terreo.workSlots;
       const mesa = todas.find(s => s.id === agent.slotId && s.room === agent.dept);
       if (mesa && !reserved.has(mesa.id)) {
         reserved.set(mesa.id, this.id);
@@ -363,7 +363,6 @@ const actors = new Map();
 let ANDAR_ATUAL = 'terreo';
 const ANDAR_DO_DEPT = new Map([['diretoria', 'terreo']]);
 for (const d of WORLD.ANDARES.terreo.DEPT_IDS) ANDAR_DO_DEPT.set(d, 'terreo');
-for (const d of WORLD.ANDARES.sh.DEPT_IDS) ANDAR_DO_DEPT.set(d, 'sh');
 function andarDoAgente(ag) {
   if (ag.boss) return 'terreo';
   return ANDAR_DO_DEPT.get(ag.dept) || 'terreo';
@@ -371,7 +370,7 @@ function andarDoAgente(ag) {
 /** acha a sala de um depto em qualquer um dos três andares — usado onde a
     lista tem que valer para a empresa toda, independente do andar em tela. */
 function salaDoDept(id) {
-  return WORLD.ANDARES.terreo.ROOMS[id] || WORLD.ANDARES.sh.ROOMS[id];
+  return WORLD.ANDARES.terreo.ROOMS[id];
 }
 
 /** Cada agente recebe uma estação fixa e guarda esse número. Sem isso ele
@@ -381,9 +380,7 @@ function salaDoDept(id) {
 function garanteEstacao() {
   // cada departamento tem o próprio pool de mesas; um agente só cai fora
   // do seu setor se o setor dele já estiver lotado (sobra controlada).
-  // as mesas vêm dos DOIS andares — um agente precisa da estação dele
-  // mesmo quando o andar que a contém não é o que está em exibição agora.
-  const mesas = [...FURN.TODOS.terreo.workSlots, ...FURN.TODOS.sh.workSlots]
+  const mesas = FURN.TODOS.terreo.workSlots
     .filter(s => !s.vip).sort((a, b) => a.id < b.id ? -1 : 1);
   const porDept = new Map();
   for (const m of mesas) {
@@ -463,21 +460,6 @@ function buildStaticDraw() {
   staticDraw.sort((a, b) => a.k - b.k);
 }
 buildStaticDraw();
-
-function trocarAndar(id) {
-  if (ANDAR_ATUAL === id) return;
-  if (!WORLD.trocarAndar(id)) return;
-  FURN.trocarAndar(id);
-  ANDAR_ATUAL = id;
-  BOUNDS = computeBounds();
-  fit();
-  buildStaticDraw();
-  $('#fl-terreo').classList.toggle('on', id === 'terreo');
-  $('#fl-sh').classList.toggle('on', id === 'sh');
-  renderAll();
-}
-$('#fl-terreo').addEventListener('click', () => trocarAndar('terreo'));
-$('#fl-sh').addEventListener('click', () => trocarAndar('sh'));
 
 /* ===========================================================
    RENDER
@@ -670,8 +652,7 @@ function buildTeamDeptSelect() {
   teamDeptBuilt = true;
   const sel = $('#team-dept');
   const grupos = [
-    { label: 'Térreo', depts: ['diretoria', ...WORLD.TERREO_DEPTS] },
-    { label: 'Software House', depts: WORLD.SH_DEPTS }
+    { label: 'Térreo', depts: ['diretoria', ...WORLD.TERREO_DEPTS] }
   ];
   for (const g of grupos) {
     const og = document.createElement('optgroup');
@@ -759,7 +740,7 @@ function renderHire() {
     if (!porDept.has(d)) porDept.set(d, []);
     porDept.get(d).push(c);
   }
-  const ordem = ['diretoria', ...WORLD.TERREO_DEPTS, ...WORLD.SH_DEPTS];
+  const ordem = ['diretoria', ...WORLD.TERREO_DEPTS];
   for (const dept of ordem) {
     const grupo = porDept.get(dept);
     if (!grupo || !grupo.length) continue;
