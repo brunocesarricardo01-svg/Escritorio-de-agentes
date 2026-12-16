@@ -859,13 +859,24 @@ function openAgent(id) {
     ${a.brief ? `<p class="hint" style="margin-bottom:14px">${esc(a.brief)}</p>` : ''}
     ${a.path ? `<p class="hint" style="font-family:monospace;font-size:11px;margin-bottom:14px">${esc(a.path)}</p>` : ''}
     ${a.entrega ? `<div class="ev-box"><div class="ev-title">O que entrega</div><div class="ev-txt">${esc(a.entrega)}</div></div>` : ''}
+    ${a.naoUse ? `<div class="ev-box" style="border-color:rgba(230,120,60,.35)"><div class="ev-title" style="color:#c96a2e">Fora do escopo</div><div class="ev-txt">${esc(a.naoUse)}</div></div>` : ''}
     ${a.skills ? `<div class="skills">${a.skills.map(s => `<span class="skill">${esc(s)}</span>`).join('')}</div>` : ''}
     ${a.stats ? `<div class="stats-block">${Object.entries(a.stats).map(([k, v]) => `
       <div class="srow"><span class="slab">${esc(k)}</span><div class="sbar"><div class="sfill" style="width:${v}%"></div></div><span class="sval">${v}</span></div>`).join('')}</div>` : ''}
     ${a.missions && a.missions.length ? `<div class="frow"><label>Missões</label><ul class="mission-list">${a.missions.map(m => `<li>${esc(m)}</li>`).join('')}</ul></div>` : ''}
+    <p class="hint" style="margin:-4px 0 14px">${completudeTxt(a)}</p>
 
     <div class="frow"><label>Nome exibido</label><input id="f-name" value="${esc(a.name)}"></div>
     <div class="frow"><label>Função</label><input id="f-role" value="${esc(a.role)}"></div>
+
+    ${a.boss ? '' : `
+    <div class="frow"><label>Departamento</label>
+      <select id="f-dept">${deptOptions(a.dept)}</select>
+    </div>`}
+
+    <div class="frow"><label>Skill completa (escrita por você)</label>
+      <textarea id="f-skillfull" rows="4" placeholder="Cole ou escreva aqui a descrição completa do que esse agente cobre, o que não cobre e o que entrega. Fica salvo com o agente.">${esc(a.skillFull || '')}</textarea>
+    </div>
 
     <div class="frow"><label>Situação</label>
       <div class="seg" id="f-status">
@@ -939,10 +950,13 @@ function openAgent(id) {
   $('#f-save').addEventListener('click', () => {
     a.name = ($('#f-name').value || a.name).slice(0, 22);
     a.role = ($('#f-role').value || a.role).slice(0, 48);
+    a.skillFull = $('#f-skillfull').value.trim();
     const ns = $('#f-status button.on').dataset.s;
     const trocouStatus = ns !== a.status;
     if (trocouStatus) setStatus(a, ns);
     if (!a.boss) {
+      const nd = $('#f-dept').value;
+      if (nd && nd !== a.dept) { a.dept = nd; a.slotId = null; }
       const i = $('#f-h1').value, f = $('#f-h2').value;
       const dias = $$('#f-dias button.on').map(b => +b.dataset.d);
       // horário só vale com as duas pontas e pelo menos um dia
@@ -953,7 +967,7 @@ function openAgent(id) {
       a._fase = (dentro !== null && trocouStatus)
         ? (dentro ? 'trabalhando' : 'descanso') : null;
     }
-    ROSTER.save(); aplicarAgenda(); renderAll(); closeModal();
+    syncActors(); ROSTER.save(); aplicarAgenda(); renderAll(); closeModal();
   });
   const fb = $('#f-fire');
   if (fb) fb.addEventListener('click', async () => {
@@ -975,7 +989,9 @@ function openNew() {
     <div class="frow"><label>Nome</label><input id="n-name" placeholder="ex.: Tati" maxlength="22"></div>
     <div class="frow"><label>Função</label><input id="n-role" placeholder="ex.: Analista de Conteúdo" maxlength="48"></div>
     <div class="frow"><label>Emoji</label><input id="n-emo" placeholder="🤖" maxlength="4" value="🤖"></div>
+    <div class="frow"><label>Departamento</label><select id="n-dept">${deptOptions('fiscal')}</select></div>
     <div class="frow"><label>O que ele faz</label><textarea id="n-brief" rows="2" placeholder="Uma frase sobre a função dele."></textarea></div>
+    <div class="frow"><label>Skill completa</label><textarea id="n-skillfull" rows="4" placeholder="Cole ou escreva aqui a descrição completa: o que ele cobre, o que não cobre, o que entrega. Pode preencher depois também."></textarea></div>
     <div class="frow"><label>Sistema do agente</label>
       <div class="seg" id="n-tipo">
         <button data-t="nenhum" class="on">Nenhum</button>
@@ -1041,8 +1057,10 @@ function openNew() {
     const a = ROSTER.hireCustom({
       name, role: $('#n-role').value.trim() || 'Função a definir',
       emoji: $('#n-emo').value.trim() || '🤖',
+      dept: $('#n-dept').value,
       path: tipo === 'local' ? $('#n-pasta').value.trim() : null,
-      sistema, reuniao: $('#n-reun').checked, brief
+      sistema, reuniao: $('#n-reun').checked, brief,
+      skillFull: $('#n-skillfull').value.trim()
     });
     syncActors(); renderAll(); closeModal();
     toast(`${a.name} entrou no quadro.` + (sistema ? ' Clique no computador dele para abrir o sistema.' : ''));
@@ -1117,6 +1135,26 @@ function textoHorario(a) {
   const util = dias.length === 5 && [1, 2, 3, 4, 5].every(d => dias.includes(d));
   const quais = todos ? 'todo dia' : util ? 'seg a sex' : dias.map(d => nomes[d]).join(', ');
   return `${h.inicio}–${h.fim} · ${quais}`;
+}
+
+function deptOptions(selected) {
+  return WORLD.DEPT_IDS.map(id => {
+    const r = WORLD.ROOMS[id];
+    if (!r) return '';
+    return `<option value="${id}" ${id === selected ? 'selected' : ''}>${esc(r.short)}</option>`;
+  }).join('');
+}
+
+/** avaliação crítica rápida: o agente tem só o nome/função, ou já tem a
+    ficha real (o que entrega / o que não cobre) e um sistema plugado? */
+function completudeTxt(a) {
+  const temFicha = !!(a.entrega || a.naoUse);
+  const temSkillPropria = !!(a.skillFull && a.skillFull.length > 20);
+  const temSistema = !!a.sistema;
+  if (temFicha && temSistema) return '✅ Skill definida e com sistema real plugado.';
+  if (temFicha && !temSistema) return '🟡 Skill definida, mas ainda sem sistema real plugado — roda sob demanda.';
+  if (temSkillPropria) return '🟡 Sem ficha padrão, mas você já escreveu a skill dele abaixo.';
+  return '⚠️ Só tem nome e função — ainda falta escrever a skill completa dele (use o campo abaixo).';
 }
 
 function toast(msg) {
