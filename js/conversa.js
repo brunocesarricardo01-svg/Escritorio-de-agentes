@@ -34,7 +34,12 @@ const CONVERSA = (() => {
   const formata = t => esc(t)
     .replace(/```[a-z]*\n([\s\S]*?)```/g, (m, p) => '<code>' + p.trim() + '</code>')
     .replace(/`([^`\n]+)`/g, '<code>$1</code>')
-    .replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>');
+    .replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>')
+    .replace(/^#{1,4} +(.+)$/gm, '<b class="cv-tit">$1</b>')
+    .replace(/(?:^\|.*\|[ \t]*(?:\n|$))+/gm, bloco => '<table class="cv-tab">' + bloco.trim().split('\n')
+      .filter(l => !/^\|[\s:|-]+\|\s*$/.test(l))
+      .map((l, i) => '<tr>' + l.trim().slice(1, -1).split('|').map(c => (i ? '<td>' : '<th>') + c.trim() + (i ? '</td>' : '</th>')).join('') + '</tr>')
+      .join('') + '</table>');
 
   const ATALHOS = {
     setor: ['O que este setor faz e quem cuida de quê?',

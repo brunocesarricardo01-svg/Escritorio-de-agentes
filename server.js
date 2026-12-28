@@ -632,6 +632,8 @@ const CLAUDE_BIN = (() => {
   return process.platform === 'win32' ? 'claude.exe' : 'claude';   // deixa o PATH resolver
 })();
 const LIMITE_CONVERSA = 6 * 60 * 1000;
+// sem nenhum sinal do claude por este tempo, a chamada travou
+const SILENCIO_MAXIMO = 75 * 1000;
 
 /* a reunião diária dos agentes — ver reuniao.js */
 const equipeDoDisco = () => {
@@ -732,14 +734,22 @@ function alvoDe(id, local) {
     try { pessoal = '\n\nDADOS DE RH DO ESCRITÓRIO (use-os direto):\n' + RH.resumo(EMPRESAS.listar()); }
     catch (e) { console.error('resumo do RH:', e.message); }
   }
-  return { s, papel: papel + dados + RITMO + (pessoal ? pessoal + ESTUDO_RH : '') };
+  const rh = time.some(a => a.dept === 'pessoal');
+  return { s, rh, papel: papel + dados + RITMO + (rh ? ESTUDO_RH + GLOSSARIO() : '') + pessoal };
 }
 
-const ESTUDO_RH = '\n\nESTUDO DE RH: quando pedirem estudo, análise, tese ou melhoria, o limite de 200 palavras não vale; use até 600, ' +
-  'nesta ordem: 1) diagnóstico com os números; 2) cargos, finalidade de cada um e o que mudar; 3) escala e custo; ' +
-  '4) riscos trabalhistas, separando certo de "a conferir"; 5) tese: propostas em ordem de prioridade, com ganho estimado, ' +
-  'esforço e prazo de 30, 60 ou 90 dias; 6) que dados faltam. Mostre a conta de cada estimativa. Não invente salário de mercado, ' +
-  'piso de convenção nem índice de comparação: se não tiver a fonte, diga que precisa pesquisar.';
+const ESTUDO_RH = '\n\nRH: o GLOSSÁRIO DE CARGOS abaixo é sua base. Use-o em toda resposta sobre função, contratação, escala ou equipe; ' +
+  'não precisa procurar arquivo para o que está nele. Responda exatamente o que foi perguntado: comparação de funções trata de funções; ' +
+  'só fale de convenção, piso, custo ou risco se perguntarem (no máximo uma linha de alerta no fim). ' +
+  'Comece pela decisão, em uma frase. Em estudo, tese ou comparativo o limite de 200 palavras não vale (até 500), e o texto precisa ' +
+  'estar pronto para apresentar às unidades: decisão, tabela comparativa, ganho para a equipe, como aplicar no turno e próximo passo; ' +
+  'sem nome de funcionário nem salário, a menos que peçam. Considere só quem está ativo, salvo se perguntarem de rotatividade. ' +
+  'Nunca sugira reduzir salário. Não invente salário de mercado, piso nem índice: sem fonte, diga que precisa pesquisar.';
+
+const GLOSSARIO = () => {
+  try { return '\n\n' + fs.readFileSync(path.join(ROOT, 'glossario-cargos.md'), 'utf8').trim(); }
+  catch (e) { return ''; }
+};
 
 const RITMO = '\n\nRITMO DE ESCRITÓRIO: responda já, sem plano, sem anunciar o que vai fazer e sem pré-análise. ' +
   'Comece pela conclusão. No máximo 200 palavras, em tópicos curtos. Separe o que é certo do que falta conferir ' +
@@ -762,7 +772,7 @@ function guardarAnexos(lista) {
 }
 
 function perguntar(id, texto, modo, anexos, local) {
-  const { s, papel } = alvoDe(id, local);
+  const { s, papel, rh } = alvoDe(id, local);
   if (!s) return { ok: false, motivo: 'sistema não está no registro' };
   if (!s.pasta) return { ok: false, motivo: 'esse sistema não tem pasta local para investigar' };
   if (!fs.existsSync(s.pasta)) return { ok: false, motivo: 'pasta não encontrada: ' + s.pasta };
@@ -776,12 +786,15 @@ function perguntar(id, texto, modo, anexos, local) {
   // conectores do usuário deixavam cada resposta com minutos de espera.
   const resolver = modo === 'resolver';
   const args = ['-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages',
-                '--model', 'sonnet', '--effort', resolver ? 'medium' : 'low',
+                '--model', 'sonnet', '--effort', resolver || (rh && /estud|tese|compar|an[aá]lis|relat[oó]rio/i.test(texto)) ? 'medium' : 'low',
                 '--setting-sources', 'project,local', '--strict-mcp-config', '--disable-slash-commands',
                 '--tools', resolver ? 'Read,Glob,Grep,Edit,Write' : 'Read,Glob,Grep',
                 '--permission-mode', resolver ? 'acceptEdits' : 'default',
                 '--append-system-prompt', papel];
   if (c.sessionId) args.push('--resume', c.sessionId);
+  // o RH enxerga os documentos do escritório (minutas e ponto), só neste computador
+  const docs = path.join(ROOT, 'documentos');
+  if (rh && local && fs.existsSync(docs)) args.push('--add-dir', docs);
 
   let arquivos;
   try { arquivos = guardarAnexos(anexos); }
@@ -795,68 +808,85 @@ function perguntar(id, texto, modo, anexos, local) {
   c.rodando = true; c.erro = null;
   c.historico.push({ quem: 'voce', texto, anexos: arquivos.length, quando: Date.now() });
 
-  let resto = '', erroSaida = '', j = null;
-  c.parcial = ''; c.passo = ''; c.desde = Date.now(); c.parada = false;
-  const proc = spawn(CLAUDE_BIN, args, {
-    cwd: s.pasta,
-    env: process.env,
-    stdio: ['pipe', 'pipe', 'pipe']
-  });
-  c.proc = proc;
-  proc.stdin.on('error', () => { /* processo caiu antes de ler */ });
-  proc.stdin.end(prompt, 'utf8');
-
-  const prazo = setTimeout(() => {
-    try { proc.kill(); } catch (e) { /* já morreu */ }
-    c.erro = 'demorou demais e foi interrompido';
-  }, LIMITE_CONVERSA);
-
-  /* uma linha JSON por acontecimento: texto saindo, arquivo sendo aberto, fim */
-  const ler = linha => {
-    let m;
-    try { m = JSON.parse(linha); } catch (e) { return; }
-    if (m.type === 'result') { j = m; return; }
-    const ev = m.type === 'stream_event' && m.event;
-    if (!ev) return;
-    if (ev.type === 'content_block_delta' && ev.delta.type === 'text_delta') { c.parcial += ev.delta.text; c.passo = ''; }
-    else if (ev.type === 'content_block_start' && ev.content_block.type === 'tool_use') { c.passo = 'abrindo arquivos'; c.parcial = ''; }
-  };
-  proc.stdout.setEncoding('utf8');
-  proc.stdout.on('data', d => {
-    const partes = (resto + d).split('\n');
-    resto = partes.pop();
-    partes.forEach(ler);
-  });
-  proc.stderr.on('data', d => { erroSaida += d; });
-  proc.on('error', e => { c.erro = 'não consegui executar o claude: ' + e.message; });
-  proc.on('close', () => {
-    clearTimeout(prazo);
-    ler(resto);
-    c.rodando = false; c.proc = null;
-    if (c.parada) {
-      if (c.parcial) c.historico.push({ quem: 'agente', texto: c.parcial + '\n\n(interrompido)', quando: Date.now(), modo });
-      c.parcial = '';
-      return;
-    }
-
-    if (j && j.session_id) c.sessionId = j.session_id;
-    const resposta = j ? String(j.result || '') : (c.parcial || erroSaida || '(sem resposta)');
-    c.parcial = '';
-
-    if (/not logged in|please run \/login/i.test(resposta)) {
-      c.precisaLogin = true;
-      loginCache = { quando: 0, dados: null };
-      c.erro = 'O Claude Code não está autenticado nesta máquina.';
-      c.sessionId = null;
-      return;
-    }
-    c.precisaLogin = false;
-    c.historico.push({
-      quem: 'agente', texto: resposta, quando: Date.now(),
-      modo, custo: j ? j.total_cost_usd : null, erro: j ? !!j.is_error : false
+  c.parada = false; c.desde = Date.now();
+  // se travar sem devolver nada, tenta de novo sozinho (só no modo que não mexe em arquivo)
+  const rodar = tentativa => {
+    let resto = '', erroSaida = '', j = null, travou = false, silencio = null;
+    c.parcial = ''; c.passo = tentativa > 1 ? 'sem resposta, tentando de novo' : '';
+    const proc = spawn(CLAUDE_BIN, args, {
+      cwd: s.pasta,
+      env: process.env,
+      stdio: ['pipe', 'pipe', 'pipe']
     });
-    if (c.historico.length > 40) c.historico.splice(0, c.historico.length - 40);
-  });
+    c.proc = proc;
+    proc.stdin.on('error', () => { /* processo caiu antes de ler */ });
+    proc.stdin.end(prompt, 'utf8');
+
+    const prazo = setTimeout(() => {
+      try { proc.kill(); } catch (e) { /* já morreu */ }
+      c.erro = 'demorou demais e foi interrompido';
+    }, Math.max(1000, LIMITE_CONVERSA - (Date.now() - c.desde)));
+    const vigiar = () => {
+      clearTimeout(silencio);
+      silencio = setTimeout(() => { travou = true; try { proc.kill(); } catch (e) { /* já morreu */ } }, SILENCIO_MAXIMO);
+    };
+    vigiar();
+
+    /* uma linha JSON por acontecimento: texto saindo, arquivo sendo aberto, fim */
+    const ler = linha => {
+      let m;
+      try { m = JSON.parse(linha); } catch (e) { return; }
+      if (m.type === 'result') { j = m; return; }
+      const ev = m.type === 'stream_event' && m.event;
+      if (!ev) return;
+      if (ev.type === 'content_block_delta' && ev.delta.type === 'text_delta') { c.parcial += ev.delta.text; c.passo = ''; }
+      else if (ev.type === 'content_block_start' && ev.content_block.type === 'tool_use') { c.passo = 'abrindo arquivos'; c.parcial = ''; }
+    };
+    proc.stdout.setEncoding('utf8');
+    proc.stdout.on('data', d => {
+      vigiar();
+      const partes = (resto + d).split('\n');
+      resto = partes.pop();
+      partes.forEach(ler);
+    });
+    proc.stderr.on('data', d => { erroSaida += d; });
+    proc.on('error', e => { c.erro = 'não consegui executar o claude: ' + e.message; });
+    proc.on('close', () => {
+      clearTimeout(prazo); clearTimeout(silencio);
+      ler(resto);
+      if (travou && !j && !c.parada && !c.parcial && !resolver && tentativa < 2) {
+        console.log(`  ↻ ${id}: sem resposta, tentando de novo`);
+        return rodar(tentativa + 1);
+      }
+      c.rodando = false; c.proc = null;
+      if (c.parada) {
+        if (c.parcial) c.historico.push({ quem: 'agente', texto: c.parcial + '\n\n(interrompido)', quando: Date.now(), modo });
+        c.parcial = '';
+        return;
+      }
+      if (travou && !j) c.erro = 'o Claude não respondeu; envie de novo';
+
+      if (j && j.session_id) c.sessionId = j.session_id;
+      const resposta = j ? String(j.result || '') : (c.parcial || erroSaida);
+      c.parcial = '';
+      if (!resposta) { c.erro = c.erro || 'o Claude não respondeu; envie de novo'; return; }
+
+      if (/not logged in|please run \/login/i.test(resposta)) {
+        c.precisaLogin = true;
+        loginCache = { quando: 0, dados: null };
+        c.erro = 'O Claude Code não está autenticado nesta máquina.';
+        c.sessionId = null;
+        return;
+      }
+      c.precisaLogin = false;
+      c.historico.push({
+        quem: 'agente', texto: resposta, quando: Date.now(),
+        modo, custo: j ? j.total_cost_usd : null, erro: j ? !!j.is_error : false
+      });
+      if (c.historico.length > 40) c.historico.splice(0, c.historico.length - 40);
+    });
+  };
+  rodar(1);
 
   console.log(`  💬 ${id}: "${texto.slice(0, 60)}" (${modo})`);
   return { ok: true };

@@ -320,6 +320,9 @@ button{font-family:inherit;color:inherit}
 .cv-msg .qm{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.8px;
   font-weight:700;color:var(--txt-dim);margin-bottom:5px}
 .cv-msg.voce .qm{color:rgba(255,255,255,.6)}
+.cv-tit{display:block;font-size:14.5px}
+.cv-tab{border-collapse:collapse;margin:6px 0;white-space:normal;font-size:12.5px}
+.cv-tab th,.cv-tab td{border:1px solid var(--line);padding:5px 9px;text-align:left;vertical-align:top}
 .cv-msg code{background:rgba(20,22,26,.06);padding:1px 5px;border-radius:4px;font-size:12px}
 .cv-msg.voce code{background:rgba(255,255,255,.14)}
 .cv-pensando{align-self:flex-start;color:var(--txt-dim);font-size:12.5px;display:flex;align-items:center;gap:8px}

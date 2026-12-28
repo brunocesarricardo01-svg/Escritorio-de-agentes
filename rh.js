@@ -151,7 +151,9 @@ module.exports = ROOT => {
   function resumo(empresas) {
     const lerJson = (arq, padrao) => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'data', arq), 'utf8')); } catch (e) { return padrao; } };
     const nome = id => (empresas.find(e => e.id === id) || {}).nome || id;
-    const linhas = ler().funcionarios.map(f => {
+    const hoje = new Date().toLocaleDateString('sv');
+    const saiu = f => !!f.saidaEm && f.saidaEm <= hoje;
+    const descrever = f => {
       const j = jornada(f), mes = Object.keys(f.meses || {}).sort().pop();
       let pago = 'sem lançamento de mês';
       if (mes) {
@@ -160,8 +162,12 @@ module.exports = ROOT => {
           `vale-alimentação ${l.va || 0}, vencimentos ${h.vencimentos}, líquido ${h.liquido}, FGTS ${h.fgts}`;
       }
       return `- ${String(f.nome).split(' ')[0]} | ${nome(f.empresa)} | ${f.cargo} (CBO ${f.cbo}) | salário ${f.salario} | admissão ${f.admissao}` +
-        `${f.saidaEm ? ' | saiu em ' + f.saidaEm : ' | ativo'} | ${pago} | jornada: ${j.alertas.join('; ') || 'sem alerta'}`;
-    });
+        `${f.saidaEm ? ' | saída em ' + f.saidaEm : ''} | ${pago} | jornada: ${j.alertas.join('; ') || 'sem alerta'}`;
+    };
+    const todos = ler().funcionarios, ativos = todos.filter(f => !saiu(f)), fora = todos.filter(saiu);
+    const folha = ativos.reduce((t, f) => t + (Number(f.salario) || 0), 0).toFixed(2);
+    const linhas = [`ATIVOS HOJE: ${ativos.length}, soma dos salários ${folha}`, ...ativos.map(descrever),
+      '', `DESLIGADOS (não entram em custo nem em escala): ${fora.length}`, ...fora.map(descrever)];
     const docs = lerJson('nibo.json', { empresas: [] }).empresas.map(e => {
       const d = e.docs.filter(x => /RESCIS|FGTS MENSAL/i.test(x.nome) && x.valor != null).map(x => `${x.competencia} ${x.nome}: ${x.valor}`);
       return d.length ? `${e.nome}: ${d.join('; ')}` : '';
