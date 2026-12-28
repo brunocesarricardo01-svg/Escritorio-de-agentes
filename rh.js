@@ -147,6 +147,31 @@ module.exports = ROOT => {
     gravar(d);
   }
 
-  return { estado, salvar, lancar };
+  /** o quadro de pessoal em texto, para o setor de RH estudar (sem CPF, só o primeiro nome) */
+  function resumo(empresas) {
+    const lerJson = (arq, padrao) => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'data', arq), 'utf8')); } catch (e) { return padrao; } };
+    const nome = id => (empresas.find(e => e.id === id) || {}).nome || id;
+    const linhas = ler().funcionarios.map(f => {
+      const j = jornada(f), mes = Object.keys(f.meses || {}).sort().pop();
+      let pago = 'sem lançamento de mês';
+      if (mes) {
+        const l = f.meses[mes], h = holerite(f, mes, l);
+        pago = `${mes}: extras ${l.he80 || 0}h a 80% e ${l.he100 || 0}h a 100%, noturnas ${l.noturnas || 0}h, faltas ${l.faltas || 0}h, ` +
+          `vale-alimentação ${l.va || 0}, vencimentos ${h.vencimentos}, líquido ${h.liquido}, FGTS ${h.fgts}`;
+      }
+      return `- ${String(f.nome).split(' ')[0]} | ${nome(f.empresa)} | ${f.cargo} (CBO ${f.cbo}) | salário ${f.salario} | admissão ${f.admissao}` +
+        `${f.saidaEm ? ' | saiu em ' + f.saidaEm : ' | ativo'} | ${pago} | jornada: ${j.alertas.join('; ') || 'sem alerta'}`;
+    });
+    const docs = lerJson('nibo.json', { empresas: [] }).empresas.map(e => {
+      const d = e.docs.filter(x => /RESCIS|FGTS MENSAL/i.test(x.nome) && x.valor != null).map(x => `${x.competencia} ${x.nome}: ${x.valor}`);
+      return d.length ? `${e.nome}: ${d.join('; ')}` : '';
+    }).filter(Boolean);
+    let notas = '';
+    try { notas = fs.readFileSync(path.join(ROOT, 'data', 'rh', 'estudo-notas.md'), 'utf8').trim(); } catch (e) { /* sem anotações */ }
+    return ['QUADRO CADASTRADO (pode estar incompleto):', ...linhas, '', 'DOCUMENTOS DO CONTADOR (rescisões e FGTS):', ...docs,
+      notas ? '\nPONTOS JÁ LEVANTADOS:\n' + notas : ''].join('\n');
+  }
+
+  return { estado, salvar, lancar, resumo };
 };
 Object.assign(module.exports, { holerite, inss, jornada, calendario });

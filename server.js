@@ -693,7 +693,7 @@ function projetos() {
 }
 
 /** id = "quem--projeto": quem é setor-fiscal, agente-<chave> ou um sistema */
-function alvoDe(id) {
+function alvoDe(id, local) {
   const [quem, projeto] = id.split('--');
   const todos = projetos();
   const equipe = equipeDoDisco();
@@ -726,8 +726,20 @@ function alvoDe(id) {
         'uma nota ou item específico):\n' + EMPRESAS.resumo(emp[1]);
     } catch (e) { /* sem resumo: o agente lê a pasta */ }
   }
-  return { s, papel: papel + dados + RITMO };
+  // salários só entram na conversa feita neste computador, como na aba RH
+  let pessoal = '';
+  if (local && time.some(a => a.dept === 'pessoal')) {
+    try { pessoal = '\n\nDADOS DE RH DO ESCRITÓRIO (use-os direto):\n' + RH.resumo(EMPRESAS.listar()); }
+    catch (e) { console.error('resumo do RH:', e.message); }
+  }
+  return { s, papel: papel + dados + RITMO + (pessoal ? pessoal + ESTUDO_RH : '') };
 }
+
+const ESTUDO_RH = '\n\nESTUDO DE RH: quando pedirem estudo, análise, tese ou melhoria, o limite de 200 palavras não vale; use até 600, ' +
+  'nesta ordem: 1) diagnóstico com os números; 2) cargos, finalidade de cada um e o que mudar; 3) escala e custo; ' +
+  '4) riscos trabalhistas, separando certo de "a conferir"; 5) tese: propostas em ordem de prioridade, com ganho estimado, ' +
+  'esforço e prazo de 30, 60 ou 90 dias; 6) que dados faltam. Mostre a conta de cada estimativa. Não invente salário de mercado, ' +
+  'piso de convenção nem índice de comparação: se não tiver a fonte, diga que precisa pesquisar.';
 
 const RITMO = '\n\nRITMO DE ESCRITÓRIO: responda já, sem plano, sem anunciar o que vai fazer e sem pré-análise. ' +
   'Comece pela conclusão. No máximo 200 palavras, em tópicos curtos. Separe o que é certo do que falta conferir ' +
@@ -749,8 +761,8 @@ function guardarAnexos(lista) {
   return prontos.map(p => { fs.writeFileSync(p.arquivo, p.bytes); return p.arquivo; });
 }
 
-function perguntar(id, texto, modo, anexos) {
-  const { s, papel } = alvoDe(id);
+function perguntar(id, texto, modo, anexos, local) {
+  const { s, papel } = alvoDe(id, local);
   if (!s) return { ok: false, motivo: 'sistema não está no registro' };
   if (!s.pasta) return { ok: false, motivo: 'esse sistema não tem pasta local para investigar' };
   if (!fs.existsSync(s.pasta)) return { ok: false, motivo: 'pasta não encontrada: ' + s.pasta };
@@ -1266,7 +1278,8 @@ const servidor = http.createServer(async (req, res) => {
       let texto = String(b.texto || '').trim().slice(0, 20000);
       if (!texto && b.anexos && b.anexos.length) texto = 'Veja o anexo e me diga o que é e o que fazer.';
       if (!texto) return json(res, 400, { ok: false, motivo: 'pergunta vazia' });
-      json(res, 200, perguntar(id, texto, b.modo === 'resolver' ? 'resolver' : 'investigar', b.anexos));
+      const local = /^(::1|127\.0\.0\.1|::ffff:127\.0\.0\.1)$/.test(req.socket.remoteAddress) && !req.headers['x-forwarded-for'];
+      json(res, 200, perguntar(id, texto, b.modo === 'resolver' ? 'resolver' : 'investigar', b.anexos, local));
     });
     return;
   }
