@@ -162,8 +162,16 @@
           <button class="cv-op on" data-modo="investigar">🔍 Investigar<small>só olha e explica</small></button>
           <button class="cv-op" data-modo="resolver">🔧 Resolver<small>pode alterar o projeto</small></button>
         </div>
+        <div class="cv-anexos" id="cv-anexos"></div>
+        <div class="cv-ferramentas">
+          <button class="btn ghost" id="cv-mic">🎤 Falar</button>
+          <button class="btn ghost" id="cv-clipe">📎 Print ou PDF</button>
+          <button class="btn ghost" id="cv-ouvir">🔊 Ouvir respostas</button>
+          <button class="btn ghost" id="cv-nova">🗑 Nova conversa</button>
+          <input type="file" id="cv-arquivo" accept="image/png,image/jpeg,image/webp,image/gif,application/pdf" multiple hidden>
+        </div>
         <div class="cv-envio">
-          <textarea id="cv-texto" rows="2" placeholder="Pergunte algo ao agente…"></textarea>
+          <textarea id="cv-texto" rows="2" placeholder="Digite, fale ou cole um print…"></textarea>
           <button class="btn primary" id="cv-enviar">Enviar</button>
         </div>
         <div class="cv-atalhos" id="cv-atalhos"></div>

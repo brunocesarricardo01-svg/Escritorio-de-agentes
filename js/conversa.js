@@ -1,22 +1,30 @@
 /* ===========================================================
-   conversa.js — falar com o agente sobre o sistema dele.
+   conversa.js — falar com um agente ou com um departamento.
 
-   Cada agente é uma sessão do Claude Code rodando DENTRO da pasta
-   do sistema dele: lê o código, roda os scripts de diagnóstico do
+   Cada conversa é uma sessão do Claude Code rodando DENTRO da pasta
+   do sistema: lê o código, roda os scripts de diagnóstico do
    próprio projeto e responde sobre o que encontrou.
+
+   Dá para digitar, ditar pelo microfone, ouvir a resposta e mandar
+   print ou PDF (colar, arrastar ou 📎).
 
    Investigar = só leitura.  Resolver = pode mexer no projeto.
    =========================================================== */
 const CONVERSA = (() => {
 
-  let id = null, modo = 'investigar', timer = null;
+  let id = null, nome = 'Agente', modo = 'investigar', timer = null;
+  let anexos = [];                 // { nome, dados (data URL) }
+  let enviando = false, ultimoHtml = '';
+  let ouvir = false, falado = null; // ler respostas em voz alta
+  let mic = null;
 
+  const $ = i => document.getElementById(i);
   const el = {
-    painel:   () => document.getElementById('mon-conversa'),
-    linhas:   () => document.getElementById('cv-linhas'),
-    texto:    () => document.getElementById('cv-texto'),
-    enviar:   () => document.getElementById('cv-enviar'),
-    atalhos:  () => document.getElementById('cv-atalhos')
+    painel:  () => $('mon-conversa'),
+    linhas:  () => $('cv-linhas'),
+    texto:   () => $('cv-texto'),
+    enviar:  () => $('cv-enviar'),
+    atalhos: () => $('cv-atalhos')
   };
 
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c =>
@@ -28,12 +36,13 @@ const CONVERSA = (() => {
     .replace(/`([^`\n]+)`/g, '<code>$1</code>')
     .replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>');
 
-  /* sugestões que dependem do que o sistema é */
   const ATALHOS = {
-    // atalhos só para um sistema: use o id dele (data/sistemas.json) como chave
-    padrao:    ['Faça um diagnóstico rápido do sistema',
-                'Tem algum erro nos logs?',
-                'O que esse projeto faz, em 5 linhas?']
+    setor: ['O que este setor faz e quem cuida de quê?',
+            'Quais são os prazos do setor neste mês?',
+            'Me monte um checklist para começar o trabalho de hoje'],
+    padrao: ['Faça um diagnóstico rápido do sistema',
+             'Tem algum erro nos logs?',
+             'O que esse projeto faz, em 5 linhas?']
   };
 
   let claude = null;   // { instalado, conectado }
@@ -43,25 +52,32 @@ const CONVERSA = (() => {
     catch (e) { claude = null; }
   }
 
-  function abrir(sistemaId) {
-    id = sistemaId;
+  function abrir(novoId, comQuem) {
+    if (novoId !== id) { anexos = []; el.texto().value = ''; el.linhas().innerHTML = ''; ultimoHtml = ''; }
+    id = novoId;
+    nome = comQuem || 'Agente';
+    falado = null;
     el.painel().classList.remove('hidden');
     pintarAtalhos();
+    pintarAnexos();
     checarLogin().then(atualizar);
     atualizar();
     clearInterval(timer);
     timer = setInterval(atualizar, 2500);
+    el.texto().focus();
   }
 
   function fechar() {
     el.painel().classList.add('hidden');
     clearInterval(timer);
+    pararMic();
+    if ('speechSynthesis' in window) speechSynthesis.cancel();
   }
 
   const aberto = () => !el.painel().classList.contains('hidden');
 
   function pintarAtalhos() {
-    const lista = ATALHOS[id] || ATALHOS.padrao;
+    const lista = String(id).startsWith('setor-') ? ATALHOS.setor : ATALHOS.padrao;
     el.atalhos().innerHTML = lista.map(t => `<button>${esc(t)}</button>`).join('');
     el.atalhos().querySelectorAll('button').forEach((b, i) =>
       b.addEventListener('click', () => { el.texto().value = lista[i]; el.texto().focus(); }));
@@ -70,12 +86,12 @@ const CONVERSA = (() => {
   async function atualizar() {
     if (!id || !aberto()) return;
     // se está sem login, reconfere: o servidor guarda 30s, então não pesa.
-    // assim, logar noutro terminal destrava aqui sem recarregar a página.
     if (claude && claude.instalado && !claude.conectado) await checarLogin();
+    const pedido = id;
     let e;
-    try { e = await (await fetch(`/api/agentes/${id}/chat`)).json(); }
+    try { e = await (await fetch(`/api/agentes/${pedido}/chat`)).json(); }
     catch (err) { return; }
-    pintar(e);
+    if (pedido === id) pintar(e);
   }
 
   function pintar(e) {
@@ -83,39 +99,89 @@ const CONVERSA = (() => {
     const nofim = c.scrollHeight - c.scrollTop - c.clientHeight < 60;
 
     let html = e.historico.map(m => {
-      const quem = m.quem === 'voce' ? 'Você' : 'Agente';
-      const tag = m.modo === 'resolver' ? ' · modo resolver' : '';
-      return `<div class="cv-msg ${m.quem}"><span class="qm">${quem}${esc(tag)}</span>${formata(m.texto)}</div>`;
+      const quem = m.quem === 'voce' ? 'Você' : nome;
+      const tag = (m.modo === 'resolver' ? ' · modo resolver' : '') +
+                  (m.anexos ? ` · 📎 ${m.anexos} anexo(s)` : '');
+      return `<div class="cv-msg ${m.quem}"><span class="qm">${esc(quem + tag)}</span>${formata(m.texto)}</div>`;
     }).join('');
 
     const semLogin = e.precisaLogin || (claude && claude.instalado && !claude.conectado);
-    if (claude && !claude.instalado) {
-      html += `<div class="cv-msg sistema"><b>Não encontrei o Claude Code nesta máquina.</b><br><br>
-        Ele é o cérebro do agente: é ele que abre o projeto e investiga.</div>`;
+    const semClaude = claude && !claude.instalado;
+    if (semClaude) {
+      html += `<div class="cv-msg sistema"><b>Não encontrei o Claude Code nesta máquina.</b></div>`;
     } else if (semLogin) {
       html += `<div class="cv-msg sistema"><b>O Claude Code não está conectado nesta máquina.</b><br><br>
-        Abra um terminal e rode:<br><br>
-        <code>claude auth login</code><br><br>
-        Ele abre o navegador para você entrar. É uma vez só — depois todos os
-        agentes passam a conversar.</div>`;
+        Abra um terminal e rode <code>claude auth login</code></div>`;
     } else if (e.erro) {
       html += `<div class="cv-msg sistema">${esc(e.erro)}</div>`;
     }
-    if (e.rodando) {
-      html += `<div class="cv-pensando"><i></i>investigando o projeto…</div>`;
-    }
-    // atenção: aqui é atribuição, não concatenação — só pode entrar quando
-    // não há nada mais importante para dizer, senão apaga o aviso de login
-    if (!e.historico.length && !e.rodando && !semLogin && !(claude && !claude.instalado) && !e.erro) {
-      html = `<div class="cv-msg sistema">Pergunte alguma coisa. Ele abre o projeto,
-        roda os scripts de diagnóstico e responde com o que achou.</div>`;
+    if (e.rodando) html += `<div class="cv-pensando"><i></i>pensando… pode levar um ou dois minutos</div>`;
+    if (!html) {
+      html = `<div class="cv-msg sistema">Falando com <b>${esc(nome)}</b>. Digite, clique em 🎤 para ditar,
+        ou cole um print com Ctrl+V.</div>`;
     }
 
-    c.innerHTML = html;
-    const travado = e.rodando || semLogin || (claude && !claude.instalado);
+    // só redesenha quando muda, senão o texto selecionado some a cada 2,5s
+    if (html !== ultimoHtml) {
+      c.innerHTML = ultimoHtml = html;
+      if (nofim) c.scrollTop = c.scrollHeight;
+    }
+
+    const travado = enviando || e.rodando || semLogin || semClaude;
     el.enviar().disabled = travado;
     el.enviar().textContent = e.rodando ? 'pensando…' : semLogin ? 'sem login' : 'Enviar';
-    if (nofim) c.scrollTop = c.scrollHeight;
+
+    const ultima = e.historico.filter(m => m.quem === 'agente').pop();
+    const marca = ultima ? ultima.quando : 0;
+    if (falado !== null && marca > falado && ouvir) falar(ultima.texto);
+    falado = marca;
+  }
+
+  /* ---------------- voz ---------------- */
+  function falar(t) {
+    if (!('speechSynthesis' in window)) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(String(t).replace(/```[\s\S]*?```/g, '').replace(/[*`#|]/g, ''));
+    u.lang = 'pt-BR'; u.rate = 1.05;
+    speechSynthesis.speak(u);
+  }
+
+  function pararMic() { if (mic) { const m = mic; mic = null; m.stop(); } $('cv-mic').classList.remove('rec'); }
+
+  function ligarMic() {
+    if (mic) return pararMic();
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR || !window.isSecureContext)
+      return alertaSistema('O microfone só funciona no Chrome ou Edge, pelo link http://127.0.0.1 deste computador. Aqui, digite ou use o ditado do teclado.');
+    const antes = el.texto().value ? el.texto().value.trim() + ' ' : '';
+    mic = new SR();
+    mic.lang = 'pt-BR'; mic.continuous = true; mic.interimResults = true;
+    mic.onresult = ev => { if (mic) el.texto().value = antes + Array.from(ev.results, r => r[0].transcript).join(''); };
+    mic.onerror = ev => { if (ev.error === 'not-allowed') alertaSistema('O navegador bloqueou o microfone. Libere no cadeado ao lado do endereço.'); };
+    mic.onend = () => { mic = null; $('cv-mic').classList.remove('rec'); };
+    mic.start();
+    $('cv-mic').classList.add('rec');
+  }
+
+  /* ---------------- anexos ---------------- */
+  function juntar(arquivos) {
+    for (const f of arquivos) {
+      if (!/^(image\/(png|jpeg|webp|gif)|application\/pdf)$/.test(f.type)) { alertaSistema('Só aceito imagem ou PDF.'); continue; }
+      if (f.size > 8e6) { alertaSistema('Arquivo maior que 8 MB.'); continue; }
+      const r = new FileReader();
+      r.onload = () => {
+        if (anexos.length >= 4) return alertaSistema('No máximo 4 anexos por mensagem.');
+        anexos.push({ nome: f.name || 'print', dados: r.result });
+        pintarAnexos();
+      };
+      r.readAsDataURL(f);
+    }
+  }
+
+  function pintarAnexos() {
+    $('cv-anexos').innerHTML = anexos.map((a, i) =>
+      `<span class="cv-anexo">${a.dados.startsWith('data:image') ? `<img src="${a.dados}" alt="">` : '📄'}
+        ${esc(a.nome)} <button data-tirar="${i}" title="Tirar">✕</button></span>`).join('');
   }
 
   /** o usuário logou noutro terminal: rechecar sem recarregar a página */
@@ -123,23 +189,30 @@ const CONVERSA = (() => {
 
   async function enviar() {
     const t = el.texto().value.trim();
-    if (!t || !id) return;
-    el.texto().value = '';
+    // ainda respondendo: o texto fica na caixa em vez de se perder
+    if ((!t && !anexos.length) || !id || el.enviar().disabled) return;
+    pararMic();
+    enviando = true;
     el.enviar().disabled = true;
+    const mandados = anexos;
+    el.texto().value = ''; anexos = []; pintarAnexos();
+    const devolver = motivo => {
+      el.texto().value = t; anexos = mandados; pintarAnexos(); alertaSistema(motivo);
+    };
     try {
       const r = await (await fetch(`/api/agentes/${id}/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ texto: t, modo })
+        body: JSON.stringify({ texto: t, modo, anexos: mandados })
       })).json();
-      if (!r.ok && r.motivo) alertaSistema(r.motivo);
-    } catch (e) { alertaSistema('não consegui falar com o servidor'); }
+      if (!r.ok) devolver(r.motivo || 'não consegui enviar');
+    } catch (e) { devolver('não consegui falar com o servidor'); }
+    enviando = false;
     atualizar();
   }
 
   function alertaSistema(txt) {
-    el.linhas().insertAdjacentHTML('beforeend',
-      `<div class="cv-msg sistema">${esc(txt)}</div>`);
+    el.linhas().insertAdjacentHTML('beforeend', `<div class="cv-msg sistema">${esc(txt)}</div>`);
     el.linhas().scrollTop = el.linhas().scrollHeight;
   }
 
@@ -153,6 +226,28 @@ const CONVERSA = (() => {
       b.classList.add('on');
       modo = b.dataset.modo;
     }));
+    $('cv-mic').addEventListener('click', ligarMic);
+    $('cv-ouvir').addEventListener('click', () => {
+      ouvir = !ouvir;
+      $('cv-ouvir').classList.toggle('on', ouvir);
+      if (!ouvir && 'speechSynthesis' in window) speechSynthesis.cancel();
+    });
+    $('cv-nova').addEventListener('click', async () => {
+      try { await fetch(`/api/agentes/${id}/limpar`, { method: 'POST' }); } catch (e) {}
+      ultimoHtml = ''; el.linhas().innerHTML = ''; atualizar();
+    });
+    $('cv-clipe').addEventListener('click', () => $('cv-arquivo').click());
+    $('cv-arquivo').addEventListener('change', e => { juntar(e.target.files); e.target.value = ''; });
+    $('cv-anexos').addEventListener('click', e => {
+      if (e.target.dataset.tirar != null) { anexos.splice(Number(e.target.dataset.tirar), 1); pintarAnexos(); }
+    });
+    document.addEventListener('paste', e => {
+      if (!aberto() || !e.clipboardData.files.length) return;
+      e.preventDefault();
+      juntar(e.clipboardData.files);
+    });
+    el.painel().addEventListener('dragover', e => e.preventDefault());
+    el.painel().addEventListener('drop', e => { e.preventDefault(); juntar(e.dataTransfer.files); });
   }
 
   return { abrir, fechar, aberto, ligarEventos, atualizar, rechecar };

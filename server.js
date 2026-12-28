@@ -661,8 +661,51 @@ function conversaDe(id) {
   return c;
 }
 
-function perguntar(id, texto, modo) {
-  const s = lerRegistro()[id];
+/* ---- conversa com um departamento inteiro (id "setor-fiscal") ---- */
+const SETORES = {
+  fiscal: 'Fiscal & Tributário', pessoal: 'Departamento Pessoal', societario: 'Societário & Jurídico',
+  contabil: 'Contábil & Fechamento', planejamento: 'Planejamento', relacionamento: 'Relacionamento'
+};
+
+/** quem responde por um id: o sistema do registro, ou o setor usando o
+    sistema que a maioria dos agentes dele usa */
+function alvoDe(id) {
+  const reg = lerRegistro();
+  if (!id.startsWith('setor-')) return { s: reg[id], papel: PAPEL };
+  const dept = id.slice(6);
+  if (!SETORES[dept]) return { s: null };
+  const time = equipeDoDisco().filter(a => a.dept === dept && !a.boss);
+  const votos = {};
+  for (const a of time) if (reg[a.sistema] && reg[a.sistema].pasta) votos[a.sistema] = (votos[a.sistema] || 0) + 1;
+  const sis = Object.keys(votos).sort((a, b) => votos[b] - votos[a])[0];
+  const papel = ('Você responde pelo departamento ' + SETORES[dept] + ' do escritório contábil, ' +
+    'falando em nome dos especialistas abaixo. Responda em português do Brasil, direto e prático, ' +
+    'e diga qual especialista trata o assunto. Se a pergunta depender de dado de cliente que você ' +
+    'não tem, diga isso em vez de inventar. Se for sobre o sistema, investigue o projeto em que está.\n\n' +
+    'Especialistas do setor:\n' +
+    time.map(a => '- ' + a.name + ' (' + a.role + ')' + (a.desc ? ': ' + a.desc : '') +
+      (a.skillFull ? '\n  ' + String(a.skillFull).slice(0, 600) : '')).join('\n')).slice(0, 8000);
+  return { s: reg[sis], papel };
+}
+
+/* ---- prints e PDFs mandados na conversa ---- */
+const ANEXOS = path.join(ROOT, 'data', 'anexos');
+const TIPOS_ANEXO = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/webp': '.webp', 'image/gif': '.gif', 'application/pdf': '.pdf' };
+
+function guardarAnexos(lista) {
+  const prontos = (Array.isArray(lista) ? lista : []).slice(0, 4).map((a, i) => {
+    const m = /^data:([\w/+.-]+);base64,([A-Za-z0-9+/=]+)$/.exec(String(a && a.dados || ''));
+    if (!m || !TIPOS_ANEXO[m[1]]) throw new Error('só aceito imagem (PNG, JPG) ou PDF');
+    const bytes = Buffer.from(m[2], 'base64');
+    if (bytes.length > 8e6) throw new Error('anexo maior que 8 MB');
+    return { bytes, arquivo: path.join(ANEXOS, Date.now() + '-' + i + TIPOS_ANEXO[m[1]]) };
+  });
+  if (prontos.length) fs.mkdirSync(ANEXOS, { recursive: true });
+  return prontos.map(p => { fs.writeFileSync(p.arquivo, p.bytes); return p.arquivo; });
+}
+
+function perguntar(id, texto, modo, anexos) {
+  const { s, papel } = alvoDe(id);
   if (!s) return { ok: false, motivo: 'sistema não está no registro' };
   if (!s.pasta) return { ok: false, motivo: 'esse sistema não tem pasta local para investigar' };
   if (!fs.existsSync(s.pasta)) return { ok: false, motivo: 'pasta não encontrada: ' + s.pasta };
@@ -674,11 +717,20 @@ function perguntar(id, texto, modo) {
   // pela linha de comando, então não precisa de escape nenhum
   const args = ['-p', '--output-format', 'json',
                 '--permission-mode', modo === 'resolver' ? 'acceptEdits' : 'plan',
-                '--append-system-prompt', PAPEL];
+                '--append-system-prompt', papel];
   if (c.sessionId) args.push('--resume', c.sessionId);
 
+  let arquivos;
+  try { arquivos = guardarAnexos(anexos); }
+  catch (e) { return { ok: false, motivo: e.message }; }
+  let prompt = texto;
+  if (arquivos.length) {
+    args.push('--add-dir', ANEXOS);
+    prompt += '\n\nAnexos enviados agora (abra cada um com a ferramenta Read):\n' + arquivos.join('\n');
+  }
+
   c.rodando = true; c.erro = null;
-  c.historico.push({ quem: 'voce', texto, quando: Date.now() });
+  c.historico.push({ quem: 'voce', texto, anexos: arquivos.length, quando: Date.now() });
 
   let saida = '', erroSaida = '';
   const proc = spawn(CLAUDE_BIN, args, {
@@ -688,7 +740,7 @@ function perguntar(id, texto, modo) {
   });
   c.proc = proc;
   proc.stdin.on('error', () => { /* processo caiu antes de ler */ });
-  proc.stdin.end(texto, 'utf8');
+  proc.stdin.end(prompt, 'utf8');
 
   const prazo = setTimeout(() => {
     try { proc.kill(); } catch (e) { /* já morreu */ }
@@ -840,7 +892,7 @@ const servidor = http.createServer(async (req, res) => {
   /* configuração pública para a tela: nome, dono, reunião (sem segredo) */
   if (rota === '/config.js') {
     const c = lerConfig();
-    const pub = { nome: c.nome, subtitulo: c.subtitulo, dono: c.dono, empresa: c.empresa };
+    const pub = { nome: c.nome, subtitulo: c.subtitulo, dono: c.dono, empresa: c.empresa, expediente: c.expediente };
     res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-store' });
     res.end('window.ESCRITORIO = ' + JSON.stringify(pub) + ';\n');
     return;
@@ -938,6 +990,28 @@ const servidor = http.createServer(async (req, res) => {
     return;
   }
 
+  /* horário de funcionamento (relógio do topo) */
+  if (rota === '/api/expediente' && req.method === 'PUT') {
+    let bruto = '';
+    req.on('data', c => { bruto += c; if (bruto.length > 2e4) req.destroy(); });
+    req.on('end', () => {
+      try {
+        const d = JSON.parse(bruto);
+        const hora = h => /^([01]\d|2[0-3]):[0-5]\d$/.test(h);
+        if (!hora(d.inicio) || !hora(d.fim) || !Array.isArray(d.dias) || !d.dias.length ||
+            d.dias.some(n => !(n >= 0 && n <= 6)) || !['auto', 'ligado', 'desligado'].includes(d.modo))
+          return json(res, 400, { ok: false, motivo: 'preencha abertura, fechamento e pelo menos um dia' });
+        let c = {};
+        try { c = JSON.parse(fs.readFileSync(CONFIG_ARQ, 'utf8')); }
+        catch (e) { if (fs.existsSync(CONFIG_ARQ)) throw new Error('data/config.json está com erro; não sobrescrevi'); }
+        c.expediente = { inicio: d.inicio, fim: d.fim, dias: d.dias, modo: d.modo };
+        fs.writeFileSync(CONFIG_ARQ, JSON.stringify(c, null, 2));
+        json(res, 200, { ok: true });
+      } catch (e) { json(res, 400, { ok: false, motivo: e.message }); }
+    });
+    return;
+  }
+
   /* conexões da aba Hub */
   if (rota === '/api/conexoes' && req.method === 'GET') {
     try { return json(res, 200, JSON.parse(fs.readFileSync(CONEXOES, 'utf8'))); }
@@ -995,13 +1069,14 @@ const servidor = http.createServer(async (req, res) => {
     if (acao === 'limpar') return json(res, 200, esquecerConversa(id));
     if (req.method === 'GET') return json(res, 200, estadoConversa(id));
     let corpo = '';
-    req.on('data', d => { corpo += d; if (corpo.length > 20000) req.destroy(); });
+    req.on('data', d => { corpo += d; if (corpo.length > 45e6) req.destroy(); });   // 4 anexos de 8 MB em base64
     req.on('end', () => {
       let b = {};
       try { b = JSON.parse(corpo || '{}'); } catch (e) { /* corpo inválido */ }
-      const texto = String(b.texto || '').trim();
+      let texto = String(b.texto || '').trim().slice(0, 20000);
+      if (!texto && b.anexos && b.anexos.length) texto = 'Veja o anexo e me diga o que é e o que fazer.';
       if (!texto) return json(res, 400, { ok: false, motivo: 'pergunta vazia' });
-      json(res, 200, perguntar(id, texto, b.modo === 'resolver' ? 'resolver' : 'investigar'));
+      json(res, 200, perguntar(id, texto, b.modo === 'resolver' ? 'resolver' : 'investigar', b.anexos));
     });
     return;
   }

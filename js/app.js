@@ -578,6 +578,7 @@ cv.addEventListener('pointerup', e => {
       else {
         const m = pegaMesa(e);
         if (m && m.ator) abrirMonitor(m.ator.a);
+        else if (setorNoClique(e)) abrirSetor(setorNoClique(e));
         else if (m) toast('Estação ' + m.slot.id + ' está vazia.');
       }
     }
@@ -787,7 +788,10 @@ function renderRooms() {
       <div class="rname"><span style="width:9px;height:9px;border-radius:3px;background:${r.accent};box-shadow:0 0 9px ${r.accent}"></span>${esc(r.name)}</div>
       <div class="rmeta">${esc(r.desc)}</div>
       <div class="rmeta" style="color:${r.accent}">${inside.length} pessoa(s) agora${cap ? ` · ${cap} lugares` : ''}</div>
-      ${cap ? `<div class="bar"><i style="width:${pct}%;background:${r.accent}"></i></div>` : ''}`;
+      ${cap ? `<div class="bar"><i style="width:${pct}%;background:${r.accent}"></i></div>` : ''}
+      ${WORLD.DEPT_IDS.includes(id) ? '<button class="mini act" style="margin-top:8px">💬 Conversar com o setor</button>' : ''}`;
+    const conversar = el.querySelector('button');
+    if (conversar) conversar.addEventListener('click', ev => { ev.stopPropagation(); abrirSetor(id); });
     el.addEventListener('click', () => {
       if (id === 'corredor') focusTile(WORLD.SPAWN.x - 2, WORLD.SPAWN.y, 0.6);
       else focusTile((r.x1 + r.x2) / 2, (r.y1 + r.y2) / 2, 0.55);
@@ -807,7 +811,8 @@ function renderStats() {
     const n = Array.from(actors.values()).filter(ac =>
       !ac.hidden && andarDoAgente(ac.a) === ANDAR_ATUAL &&
       WORLD.roomAt(Math.round(ac.x), Math.round(ac.y)) === id).length;
-    return `<div class="rl"><span class="dot" style="background:${r.accent};color:${r.accent}"></span>${esc(r.short)} · ${n}</div>`;
+    const fala = WORLD.DEPT_IDS.includes(id);   // departamento: clicar abre a conversa
+    return `<div class="rl"${fala ? ` data-setor="${id}" title="Conversar com o setor"` : ''}><span class="dot" style="background:${r.accent};color:${r.accent}"></span>${esc(r.short)} · ${n}${fala ? ' 💬' : ''}</div>`;
   }).join('');
 }
 
@@ -1097,7 +1102,9 @@ const emMinutos = hhmm => {
 };
 
 /** horário padrão do escritório: quem não tem horário próprio segue este */
-const DEFAULT_HORARIO = { inicio: '09:00', fim: '17:00', dias: [1, 2, 3, 4, 5] };
+// editável no relógio do topo; guardado em data/config.json (expediente)
+const DEFAULT_HORARIO = Object.assign({ inicio: '09:00', fim: '17:00', dias: [1, 2, 3, 4, 5], modo: 'auto' },
+  (window.ESCRITORIO || {}).expediente || {});
 
 /** dentro do expediente dele agora? null = sem horário nenhum (nem próprio, nem padrão) */
 function dentroDoHorario(h, d = new Date()) {
@@ -1115,12 +1122,18 @@ function aplicarAgenda() {
   let mudou = false;
   for (const a of ROSTER.all()) {
     if (a.boss) continue;
+    // ligado/desligado na mão vale para todo mundo; no automático, o horário manda
+    const forcado = { ligado: 'trabalhando', desligado: 'offline' }[DEFAULT_HORARIO.modo];
     const dentro = dentroDoHorario(a.horario || DEFAULT_HORARIO);
-    if (dentro === null) { a._fase = null; continue; }
-    const fase = dentro ? 'trabalhando' : 'descanso';
+    if (!forcado && dentro === null) { a._fase = null; continue; }
+    const fase = forcado || (dentro ? 'trabalhando' : 'descanso');
     if (a._fase === fase) continue;          // já virou, não insiste
     a._fase = fase;
-    if (a.status !== fase && a.status !== 'offline') { setStatus(a, fase); mudou = true; }
+    // quem você mandou embora na mão continua fora; quem saiu porque o
+    // escritório foi desligado volta junto quando ele liga
+    if (a.status === 'offline' && !a._peloEscritorio) continue;
+    a._peloEscritorio = fase === 'offline';
+    if (a.status !== fase) { setStatus(a, fase); mudou = true; }
   }
   if (mudou) renderAll();
 }
@@ -1308,8 +1321,42 @@ function sincronizaReuniao() {
   if (mexeu) { ROSTER.save(); renderAll(); }
 }
 
+/* ---------------- falar com o departamento ---------------- */
+function abrirSetor(dept) {
+  if (!WORLD.DEPT_IDS.includes(dept)) return;
+  const r = WORLD.ROOMS[dept];
+  const time = ROSTER.all().filter(a => a.dept === dept && !a.boss);
+  clearInterval(mon.timer);
+  mon.agente = null; mon.id = null; mon.vendoLog = false;
+  $('#mon-nome').textContent = r.short;
+  $('#mon-sis').textContent = time.length + ' especialistas';
+  $('#mon-txt').textContent = 'conversa com o setor';
+  $('#mon-luz').style.background = r.accent;
+  if (time[0]) AVATAR.portrait($('#mon-av'), time[0].look, 0.85);
+  for (const id of ['#mon-ligar', '#mon-desligar', '#mon-log', '#mon-aba', '#mon-chat']) $(id).style.display = 'none';
+  mon.frame.style.display = 'none';
+  mon.vazio.classList.remove('on');
+  mon.saida.classList.add('hidden');
+  mon.el.classList.remove('hidden');
+  CONVERSA.abrir('setor-' + dept, r.short);
+}
+
+/** em qual departamento o clique caiu (chão da sala) */
+function setorNoClique(e) {
+  const r = cv.getBoundingClientRect();
+  const p = screenToWorld(e.clientX - r.left, e.clientY - r.top);
+  const t = ISO.toTile(p.x, p.y);
+  const sala = WORLD.roomAt(Math.round(t.x), Math.round(t.y));
+  return WORLD.DEPT_IDS.includes(sala) ? sala : null;
+}
+$('#roomlegend').addEventListener('click', e => {
+  const b = e.target.closest('[data-setor]');
+  if (b) abrirSetor(b.dataset.setor);
+});
+
 async function abrirMonitor(agente) {
   if (!agente) return;
+  for (const id of ['#mon-ligar', '#mon-desligar', '#mon-log', '#mon-aba', '#mon-chat']) $(id).style.display = '';
   mon.agente = agente;
   mon.id = agente.sistema || null;
   mon.vendoLog = false;
@@ -1424,7 +1471,7 @@ $('#mon-chat').addEventListener('click', () => {
   if (CONVERSA.aberto()) { CONVERSA.fechar(); return; }
   if (!mon.id) { toast('Esse agente não tem sistema para investigar.'); return; }
   mon.saida.classList.add('hidden'); mon.vendoLog = false;
-  CONVERSA.abrir(mon.id);
+  CONVERSA.abrir(mon.id, mon.agente && mon.agente.name);
 });
 $('#mon-x').addEventListener('click', fecharMonitor);
 $('#mon-aba').addEventListener('click', () => {
@@ -1582,11 +1629,52 @@ function command(txt) {
 /* ===========================================================
    RELÓGIO
    =========================================================== */
+/* ---------------- horário de funcionamento (clique no relógio) ---------------- */
+function abrirExpediente() {
+  const h = DEFAULT_HORARIO;
+  $('#modal-body').innerHTML = `
+    <h2>Horário de funcionamento</h2>
+    <p class="hint">No automático, a equipe entra e sai nesses horários. Quem tem horário próprio na ficha segue o dele.</p>
+    <div class="frow"><label>Abre e fecha</label>
+      <div class="seg" style="gap:6px">
+        <input type="time" id="ex-h1" value="${esc(h.inicio)}" style="flex:1">
+        <input type="time" id="ex-h2" value="${esc(h.fim)}" style="flex:1">
+      </div></div>
+    <div class="frow"><label>Dias</label>
+      <div class="seg" id="ex-dias">${['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map((n, i) =>
+        `<button data-d="${i}" class="${h.dias.includes(i) ? 'on' : ''}">${n}</button>`).join('')}</div></div>
+    <div class="frow"><label>Escritório</label>
+      <div class="seg" id="ex-modo">${[['auto', 'Automático'], ['ligado', 'Ligado'], ['desligado', 'Desligado']].map(([v, n]) =>
+        `<button data-m="${v}" class="${h.modo === v ? 'on' : ''}">${n}</button>`).join('')}</div></div>
+    <p class="hint" id="ex-erro" style="color:var(--warn)"></p>
+    <button class="btn primary wide" id="ex-ok">Salvar</button>`;
+  $('#modal').classList.remove('hidden');
+  const botoes = sel => Array.from(document.querySelectorAll(sel));
+  botoes('#ex-dias button').forEach(b => b.addEventListener('click', () => b.classList.toggle('on')));
+  botoes('#ex-modo button').forEach(b => b.addEventListener('click', () =>
+    botoes('#ex-modo button').forEach(x => x.classList.toggle('on', x === b))));
+  $('#ex-ok').addEventListener('click', async () => {
+    const marcado = botoes('#ex-modo button.on')[0];
+    const novo = { inicio: $('#ex-h1').value, fim: $('#ex-h2').value,
+      dias: botoes('#ex-dias button.on').map(b => +b.dataset.d), modo: marcado ? marcado.dataset.m : 'auto' };
+    const r = await fetch('/api/expediente', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(novo) })
+      .then(x => x.json()).catch(() => ({ ok: false, motivo: 'o escritório não respondeu' }));
+    if (!r.ok) { $('#ex-erro').textContent = r.motivo; return; }
+    Object.assign(DEFAULT_HORARIO, novo);
+    for (const a of ROSTER.all()) a._fase = null;   // a mudança vale já
+    tickClock(); renderAll();
+    $('#modal').classList.add('hidden');
+    toast('Horário salvo.');
+  });
+}
+document.querySelector('.clockbox').addEventListener('click', abrirExpediente);
+
 function tickClock() {
   const d = new Date();
   $('#clock').textContent = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-  const h = d.getHours();
-  $('#shift').textContent = (h >= 9 && h < 17) ? 'expediente' : (h >= 17 && h < 23) ? 'turno da noite' : 'madrugada';
+  $('#shift').textContent = DEFAULT_HORARIO.modo === 'ligado' ? '⏻ ligado' :
+    DEFAULT_HORARIO.modo === 'desligado' ? '⏻ desligado' :
+    dentroDoHorario(DEFAULT_HORARIO, d) ? '⏻ aberto' : '⏻ fechado';
   aplicarAgenda();
 }
 
@@ -1700,7 +1788,7 @@ requestAnimationFrame(frame);
 
 // atalho de depuração: __escritorio.olhar('Tati', 2.4) leva a câmera até alguém
 window.__escritorio = {
-  cam, actors, fit, focusTile, abrirMonitor, fecharMonitor,
+  cam, actors, fit, focusTile, abrirMonitor, abrirSetor, fecharMonitor,
   /** __escritorio.sistema("Tati") abre o monitor do sistema daquele agente */
   sistema(nome) {
     const a = ROSTER.all().find(a => a.name.toLowerCase().includes(String(nome).toLowerCase()));

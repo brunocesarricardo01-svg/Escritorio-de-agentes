@@ -468,3 +468,17 @@ button{font-family:inherit;color:inherit}
 .rn-fora{color:var(--tx3,#646d84);font-size:11.5px;line-height:1.6;margin-top:14px;
   border-top:1px solid var(--line,#262b3d);padding-top:12px}
 .rn-custo{color:var(--tx3,#646d84);font-size:11px}
+
+/* conversa por departamento */
+.roomlegend .rl[data-setor]{cursor:pointer;pointer-events:auto}
+.roomlegend .rl[data-setor]:hover{border-color:#17181c;color:var(--txt)}
+.cv-ferramentas{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.cv-ferramentas .btn.on{background:#17181c;color:#fff}
+.cv-ferramentas .btn.rec{background:#c0392b;border-color:#c0392b;color:#fff}
+.cv-anexos{display:flex;gap:8px;flex-wrap:wrap}
+.cv-anexos:not(:empty){margin-bottom:8px}
+.cv-anexo{display:flex;align-items:center;gap:6px;font-size:11.5px;border:1px solid var(--line);border-radius:8px;padding:4px 8px;background:var(--bg-2)}
+.cv-anexo img{height:44px;max-width:90px;object-fit:cover;border-radius:5px}
+.cv-anexo button{border:0;background:none;cursor:pointer;color:var(--txt-dim)}
+.clockbox{cursor:pointer}
+.clockbox:hover #shift{text-decoration:underline}
