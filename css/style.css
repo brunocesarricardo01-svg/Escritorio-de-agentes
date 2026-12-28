@@ -595,11 +595,40 @@ button{font-family:inherit;color:inherit}
 .esp-rola{overflow-x:auto}
 
 /* ---------- gestão das lojas ---------- */
-.ges-par{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0}
-.ges-par small{display:block;font-size:10px;color:var(--ink3, #888);text-transform:uppercase}
-.ges-par b{font-size:12.5px;white-space:nowrap}
+.ges-abas{display:flex;gap:4px;background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:3px;margin-bottom:10px}
+.ges-abas button{flex:1;border:0;background:none;padding:7px;border-radius:8px;font:600 13px var(--f-ui);color:var(--txt-dim);cursor:pointer}
+.ges-abas button.on{background:var(--txt);color:#fff}
+.ges-data{margin:0 0 8px;font-size:12px;color:var(--txt-dim)}
+.ges-kpis{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px}
+.ges-kpi{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--panel-2)}
+.ges-kpi small,.ges-par small{display:block;font-size:10px;color:var(--txt-dim);text-transform:uppercase;letter-spacing:.4px}
+.ges-kpi b{font:700 20px var(--f-display)}
+.ges-kpi.urg{background:#fdf0f0;border-color:#f0caca}.ges-kpi.urg b{color:#b3261e}
+.ges-kpi.aten{background:#fdf6e8;border-color:#efdcb2}.ges-kpi.aten b{color:#8a5c00}
+.ges-botoes{display:flex;gap:6px;margin-bottom:8px}
+#ges-copiado:empty{display:none}
+.ges-botoes .btn{flex:1;text-align:center;text-decoration:none;box-sizing:border-box}
+.ges-card{border:1px solid var(--line);border-left:4px solid var(--off);border-radius:10px;padding:9px 11px;margin-bottom:8px;background:var(--panel)}
+.ges-card.urg{border-left-color:#c0392b}.ges-card.aten{border-left-color:var(--warn)}.ges-card.ok{border-left-color:var(--ok)}
+.ges-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.ges-top>b{font-size:14px}
+.ges-saldo{font:700 17px var(--f-display);white-space:nowrap}
+.ges-sub{display:flex;justify-content:space-between;font-size:11.5px;color:var(--txt-dim);margin-top:2px}
+.ges-sub i{font-style:normal}.ges-sub .mais{color:var(--ok)}.ges-sub .menos{color:#b3261e}
+.ges-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:7px}
+.ges-chip{font-size:11px;padding:2px 8px;border-radius:20px;background:#eef0f2;color:#4a4d52;white-space:nowrap}
+.ges-chip.urg{background:#fdecec;color:#b3261e}.ges-chip.aten{background:#fbf1da;color:#8a5c00}.ges-chip.ok{background:#e5f4ec;color:var(--ok)}
+.ges-chip.cheio{background:#b3261e;color:#fff}
+.ges-par{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0 6px}
+.ges-par b{font-size:13px;white-space:nowrap}
+.ges-barra{height:5px;border-radius:5px;background:#eef0f2;overflow:hidden}
+.ges-barra i{display:block;height:100%;background:var(--ok)}
+.ges-card.urg .ges-barra i{background:#c0392b}
+.ges-mais{margin-top:7px;font-size:12px}
+.ges-mais summary{cursor:pointer;color:var(--txt-dim)}
+.ges-linha{display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px solid var(--line)}
 .ges-res{margin:6px 0 0;padding-left:16px;font-size:12px}
-.ges-analise{white-space:pre-wrap;font-size:12.5px;margin:8px 0}
+.ges-analise{white-space:pre-wrap;font-size:12.5px;line-height:1.45;margin:0 0 8px}
 a.btn.wide{display:block;text-align:center;text-decoration:none;box-sizing:border-box}
 .tabs{flex-wrap:wrap}
 .tabs .tab{flex:1 0 25%}

@@ -1,5 +1,5 @@
-// Leitura de contas a pagar para o escritório. AINDA NÃO PUBLICADA.
-// Aplicar sobre uma cópia recém-baixada do Google (clasp pull), nunca sobre a cópia antiga do computador.
+// Leitura de contas a pagar para o escritório. PUBLICADA em 28/12/2026 (versão 25 da Central).
+// Para mexer de novo, parta de uma cópia recém-baixada do Google (clasp pull), nunca da cópia antiga do computador.
 //
 // 1) Em doGet, dentro de "if (p.formato === 'json') {", antes de "return apiResumoLojas_();":
 //
