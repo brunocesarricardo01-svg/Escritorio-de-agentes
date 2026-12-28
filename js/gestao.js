@@ -1,5 +1,5 @@
 /* ===========================================================
-   gestao.js (tela) — aba Gestão: o dia e o mês de cada loja.
+   gestao.js (tela) — Gestão: painel grande com o dia e o mês de cada loja.
    =========================================================== */
 (() => {
   const $ = s => document.querySelector(s);
@@ -15,6 +15,7 @@
   const ST = { fechado: ['Fechado', 'ok'], fechado_ressalvas: ['Com ressalvas', 'aten'], pendente: ['Pendente', 'urg'], 'sem fechamento': ['Sem fechamento', ''] };
   const CENTRAL = 'https://script.google.com/macros/s/AKfycbx4rJdGb84cmT7u4WvvFbP3YcBdTkN0jXQ9gntPU-zK32-ZkA12_wJFzR5Xj8nsI2JC/exec';
   let vista = 'hoje', mes = '', aviso = '', pedido = 0;
+  const textos = {};                  // o que o botão de cada loja copia
 
   async function api(url) {
     try { return await (await fetch(url)).json(); }
@@ -27,7 +28,17 @@
   /* ---------- hoje ---------- */
   const peso = l => l.semExtrato ? -1 : (l.ddaHoje ? 1000 : 0) + (l.ddaVenc || 0) * 10 + (l.atraso >= 7 ? 5 : 0) + (l.pend ? 1 : 0);
 
-  function lojaHoje(l) {
+  function textoHoje(l, data) {
+    return [`*${l.nome}* — ${br(data)}`, `Saldo ${reais(l.saldo)} (extrato de ${dm(l.ultimoDia)})`,
+      `Entrou ${reais(l.ent)} · saiu ${reais(l.sai)}`,
+      l.ddaHoje ? `• ${l.ddaHoje} boleto(s) vencem hoje` : '', l.ddaVenc ? `• ${l.ddaVenc} boleto(s) vencido(s) em aberto` : '',
+      l.ddaSemana ? `• ${l.ddaSemana} a vencer na semana` : '', l.pend ? `• ${l.pend} linha(s) do extrato por confirmar` : '',
+      l.atraso >= 2 ? `• Extrato parado há ${l.atraso} dias` : ''].filter(Boolean).join('\n');
+  }
+  const botao = chave => `<button class="ges-copia" data-copia="${esc(chave)}">📋 Copiar</button>`;
+
+  function lojaHoje(l, data) {
+    if (!l.semExtrato) textos[l.loja] = textoHoje(l, data);
     if (l.semExtrato) return `<div class="ges-card"><div class="ges-top"><b>${esc(l.nome)}</b>${chip('sem extrato')}</div></div>`;
     const cor = l.ddaHoje || l.ddaVenc ? 'urg' : l.atraso >= 2 || l.pend ? 'aten' : 'ok';
     const chips = [
@@ -40,7 +51,7 @@
     return `<div class="ges-card ${cor}">
       <div class="ges-top"><b>${esc(l.nome)}</b><span class="ges-saldo">${reais(l.saldo)}</span></div>
       <div class="ges-sub"><span>${dm(l.ultimoDia)} · <i class="mais">+ ${reais(l.ent)}</i> <i class="menos">− ${reais(l.sai)}</i></span><span>saldo</span></div>
-      <div class="ges-chips">${chips || chip('em dia', 'ok')}</div></div>`;
+      <div class="ges-chips">${chips || chip('em dia', 'ok')}</div>${botao(l.loja)}</div>`;
   }
 
   function contasAPagar(d) {
@@ -61,42 +72,67 @@
         ${kpi('Vencidos em aberto', soma('ddaVenc'), soma('ddaVenc') ? 'urg' : '')}
         ${kpi('Linhas a confirmar', soma('pend'), soma('pend') ? 'aten' : '')}
       </div>
-      <div class="ges-botoes"><button class="btn primary" id="ges-copiar">📋 Copiar aviso</button>
-        <a class="btn" href="${CENTRAL}" target="_blank" rel="noopener">🏬 Abrir a Central</a></div>
-      <p class="hint" id="ges-copiado"></p>
-      ${[...d.lojas].sort((a, b) => peso(b) - peso(a)).map(lojaHoje).join('')}
+      <div class="ges-grade">${[...d.lojas].sort((a, b) => peso(b) - peso(a)).map(l => lojaHoje(l, d.data)).join('')}</div>
       ${contasAPagar(d)}`;
   }
 
   /* ---------- fechamento do mês ---------- */
   function lojaMes(l) {
     const [rotulo, cor] = ST[l.status] || [l.status, ''];
-    const largura = l.recebido && l.faturado != null ? Math.min(100, Math.max(2, l.coberto)) : 0;
-    const situacao = l.status === 'sem fechamento' || !l.recebido ? ''
+    const v = l.pdv;                              // vendas do PDV, quando há
+    const coberto = v ? v.coberto : l.coberto;
+    const largura = v || (l.recebido && l.faturado != null) ? Math.min(100, Math.max(2, coberto)) : 0;
+    const situacao = v ? chip(`com nota <b>${String(v.coberto).replace('.', ',')}%</b> das vendas`, v.coberto < 90 ? 'urg' : 'ok')
+      : l.status === 'sem fechamento' || !l.recebido ? ''
       : l.faturado == null ? chip(l.cadastrada ? 'sem XML de venda' : 'empresa não cadastrada', 'urg')
         : l.falta ? chip(`notas cobrem <b>${String(l.coberto).replace('.', ',')}%</b>`, 'urg') : chip('notas conferem', 'ok');
     const canais = l.canais || [], ressalvas = l.ressalvas || [];
-    return `<div class="ges-card ${l.falta || (l.recebido && l.faturado == null) ? 'urg' : cor}">
+    textos[l.loja] = [`*${nomeCurto(l.nome)}* — fechamento ${br(mes)} (${rotulo.toLowerCase()})`,
+      v ? `Vendido no PDV ${reais(v.vendido)} · com nota ${reais(v.comNota)}` : '',
+      l.recebido ? `Recebido ${reais(l.recebido)}` : '', v ? '' : l.faturado != null ? `Notas de venda ${reais(l.faturado)}` : l.recebido ? 'Notas de venda: sem XML' : '',
+      l.das != null ? `Guia DAS ${reais(l.das)}` : '', l.saldoFim != null ? `Saldo final ${reais(l.saldoFim)}` : ''].filter(Boolean).join('\n');
+    return `<div class="ges-card ${(v ? v.coberto < 90 : l.falta || (l.recebido && l.faturado == null)) ? 'urg' : cor}">
       <div class="ges-top"><b>${esc(nomeCurto(l.nome))}</b>${chip(esc(rotulo), cor)}</div>
-      ${l.recebido ? `<div class="ges-par"><div><small>Recebido</small><b>${curto(l.recebido)}</b></div>
-        <div><small>Notas aqui</small><b>${curto(l.faturado)}</b></div><div><small>Guia DAS</small><b>${reais(l.das)}</b></div></div>
+      ${l.recebido || v ? `<div class="ges-par">${v ? `<div><small>Vendido no PDV</small><b>${curto(v.vendido)}</b></div>` : ''}<div><small>Recebido</small><b>${curto(l.recebido)}</b></div>
+        <div><small>${v ? 'Com nota' : 'Notas aqui'}</small><b>${curto(v ? v.comNota : l.faturado)}</b></div><div><small>Guia DAS</small><b>${reais(l.das)}</b></div></div>
         <div class="ges-barra"><i style="width:${largura}%"></i></div>` : ''}
       <div class="ges-chips">${situacao}${l.saldoFim != null ? chip('saldo final ' + curto(l.saldoFim)) : ''}</div>
-      ${canais.length || ressalvas.length ? `<details class="ges-mais"><summary>Detalhes${ressalvas.length ? ` · ${ressalvas.length} ressalva(s)` : ''}</summary>
+      ${canais.length || ressalvas.length ? `<details class="ges-mais" open><summary>Detalhes${ressalvas.length ? ` · ${ressalvas.length} ressalva(s)` : ''}</summary>
         ${canais.map(c => `<div class="ges-linha"><span>${esc(c.nome)}</span><b>${reais(c.valor)}</b></div>`).join('')}
         <ul class="ges-res">${ressalvas.map(r => `<li>${esc(r)}</li>`).join('')}</ul></details>` : ''}
+      ${botao(l.loja)}
     </div>`;
   }
 
-  const telaMes = d => `<select id="ges-mes" class="ent-sel">${d.meses.map(m => `<option value="${m}" ${m === d.mes ? 'selected' : ''}>${br(m)}</option>`).join('')}</select>
-    <button class="btn primary wide" id="ges-analisar">🧠 Análise dos setores</button>
+  const telaMes = d => `<div class="ges-botoes"><select id="ges-mes" class="ent-sel">${d.meses.map(m => `<option value="${m}" ${m === d.mes ? 'selected' : ''}>${br(m)}</option>`).join('')}</select>
+    <button class="btn primary" id="ges-analisar">🧠 Análise dos setores</button></div>
     <div id="ges-analise" class="ges-analise"></div>
-    ${d.lojas.map(lojaMes).join('')}`;
+    <div class="ges-grade">${d.lojas.map(lojaMes).join('')}</div>`;
+
+  /* ---------- painel grande sobre o escritório ---------- */
+  const painel = document.createElement('section');
+  painel.id = 'ges-painel';
+  painel.className = 'hidden';
+  $('#stage').appendChild(painel);
+
+  /** começa logo abaixo da faixa dos agentes, que continua visível */
+  function posicionar() {
+    const faixa = $('#deptpills');
+    painel.style.top = (faixa && faixa.offsetHeight ? faixa.offsetTop + faixa.offsetHeight + 8 : 8) + 'px';
+  }
+  const fechar = () => painel.classList.add('hidden');
 
   async function carregar() {
     const este = ++pedido;
-    $('#ges-lista').innerHTML = `<div class="ges-abas"><button data-vista="hoje" class="${vista === 'hoje' ? 'on' : ''}">Hoje</button>
-      <button data-vista="mes" class="${vista === 'mes' ? 'on' : ''}">Fechamento do mês</button></div>
+    painel.classList.remove('hidden');
+    posicionar();
+    painel.innerHTML = `<header><h2>Gestão das lojas</h2>
+        <div class="ges-abas"><button data-vista="hoje" class="${vista === 'hoje' ? 'on' : ''}">Hoje</button>
+          <button data-vista="mes" class="${vista === 'mes' ? 'on' : ''}">Fechamento do mês</button></div>
+        <span class="ges-acoes">${vista === 'hoje' ? '<button class="btn primary" id="ges-copiar">📋 Copiar aviso do dia</button>' : ''}
+          <a class="btn" href="${CENTRAL}" target="_blank" rel="noopener">🏬 Abrir a Central</a>
+          <button class="btn" data-fechar title="Fechar (Esc)">✕</button></span></header>
+      <p class="hint" id="ges-copiado"></p>
       <div id="ges-corpo"><p class="hint">Lendo a Central de Lojas…</p></div>`;
     const d = await api(vista === 'hoje' ? '/api/gestao/hoje' : '/api/gestao?mes=' + mes);
     if (este !== pedido) return;               // o usuário já trocou de tela
@@ -105,16 +141,24 @@
       '<p class="hint">Só leitura: nada é alterado na Central de Lojas.</p>';
   }
 
-  $('.tab[data-tab="gestao"]').addEventListener('click', carregar);
-  $('#ges-lista').addEventListener('change', e => { if (e.target.id === 'ges-mes') { mes = e.target.value; carregar(); } });
-  $('#ges-lista').addEventListener('click', async e => {
+  async function copiar(texto) {
+    try { await navigator.clipboard.writeText(texto); $('#ges-copiado').textContent = '✅ Copiado. Cole na conversa.'; }
+    catch (x) { $('#ges-copiado').textContent = 'O navegador não deixou copiar.'; }
+  }
+
+  $('#ges-lista').innerHTML = '<button class="btn primary wide" id="ges-abrir">⛶ Abrir o painel das lojas</button><p class="hint">O painel abre no meio da tela. Esc fecha.</p>';
+  $('#ges-abrir').addEventListener('click', carregar);
+  document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => t.dataset.tab === 'gestao' ? carregar() : fechar()));
+  addEventListener('keydown', e => { if (e.key === 'Escape' && $('#modal').classList.contains('hidden')) fechar(); });
+  addEventListener('resize', () => { if (!painel.classList.contains('hidden')) posicionar(); });
+  painel.addEventListener('change', e => { if (e.target.id === 'ges-mes') { mes = e.target.value; carregar(); } });
+  painel.addEventListener('click', async e => {
+    if (e.target.closest('[data-fechar]')) return fechar();
     const v = e.target.closest('[data-vista]');
     if (v) { vista = v.dataset.vista; carregar(); return; }
-    if (e.target.closest('#ges-copiar')) {
-      try { await navigator.clipboard.writeText(aviso); $('#ges-copiado').textContent = 'Copiado. Cole no grupo.'; }
-      catch (x) { $('#ges-copiado').textContent = 'O navegador não deixou copiar.'; }
-      return;
-    }
+    const c = e.target.closest('[data-copia]');
+    if (c) return copiar(textos[c.dataset.copia] || '');
+    if (e.target.closest('#ges-copiar')) return copiar(aviso);
     const b = e.target.closest('#ges-analisar');
     if (!b) return;
     const alvo = $('#ges-analise');

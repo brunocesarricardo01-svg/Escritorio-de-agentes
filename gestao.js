@@ -1,6 +1,7 @@
 /* ===========================================================
    gestao.js — o fechamento do mês de cada loja, lido da Central
    de Lojas (só leitura), ao lado das notas e da guia do contador.
+   As vendas do PDV (Saipos) vêm de data/pdv.json, por mês e CNPJ.
 
    "Recebido" é a soma dos canais de venda do fechamento (o que
    caiu no banco); "faturado" é o que há de XML de venda aqui.
@@ -22,6 +23,14 @@ function lembrete(lojas) {
     if (l.atraso >= 2) p.push('extrato parado há ' + l.atraso + ' dias');
     return p.length ? l.nome + ': ' + p.join(', ') : '';
   }).filter(Boolean).join('. ');
+}
+
+/** vendas do mês no PDV, com o quanto saiu com nota */
+function doPdv(cwd, mes, cnpj) {
+  let p;
+  try { p = JSON.parse(fs.readFileSync(path.join(cwd, 'data', 'pdv.json'), 'utf8'))[mes]?.[cnpj]; }
+  catch (e) { if (e.code !== 'ENOENT') console.error('data/pdv.json:', e.message); }
+  return p ? { ...p, coberto: p.vendido ? Math.round(p.comNota / p.vendido * 1000) / 10 : null } : null;
 }
 
 /** recebido x faturado de um fechamento */
@@ -80,6 +89,7 @@ module.exports = ({ claudeBin, cwd, EMPRESAS, ESPELHO, buscar, buscarAviso, busc
       const cnpj = String(l.cnpj || '').replace(/\D/g, '');
       const f = l.fechamentos.find(x => x.mes === escolhido);
       const base = { loja: l.loja, nome: l.nome, cnpj, cadastrada: cadastradas.some(e => e.id === cnpj) };
+      base.pdv = doPdv(cwd, escolhido, cnpj);
       if (!f) return { ...base, status: 'sem fechamento' };
       let faturado = null, notas = 0;
       if (base.cadastrada && EMPRESAS.apurar(cnpj).meses.includes(escolhido)) {
@@ -102,11 +112,12 @@ module.exports = ({ claudeBin, cwd, EMPRESAS, ESPELHO, buscar, buscarAviso, busc
     const d = await mes(qual);
     const dados = d.lojas.map(l => `${l.nome}: ${l.status}. Recebido por canais de venda: ${reais(l.recebido)}. ` +
       `Notas de venda no escritório: ${l.faturado == null ? 'nenhum XML importado' : `${reais(l.faturado)} (${l.notas} notas)`}. ` +
+      (l.pdv ? `Vendido no PDV: ${reais(l.pdv.vendido)} (${l.pdv.pedidos} pedidos), dos quais ${reais(l.pdv.comNota)} com nota. ` : '') +
       `DAS do contador: ${reais(l.das)}. Saldo final: ${reais(l.saldoFim)}. ` +
       `Ressalvas: ${(l.ressalvas || []).map(t => t.replace(/\([^)]*\)/g, '')).join('; ') || 'nenhuma'}`).join('\n');
     const pedido = `Você é a gestão de um escritório contábil analisando o fechamento ${d.mes} de um grupo de lojas. Use só os dados abaixo. ` +
       'Responda em português, no máximo 180 palavras, em três blocos curtos: "Riscos", "Falta para fechar" e "Fazer nesta semana". ' +
-      'Diferença entre recebido e notas é algo a conferir, não prova de omissão. Falta de XML aqui não significa que a nota não foi emitida. Não invente valores.\n\n' + dados;
+      'Diferença entre recebido e notas é algo a conferir, não prova de omissão. Falta de XML aqui não significa que a nota não foi emitida; já o valor com nota informado pelo PDV é o que de fato foi emitido. Não invente valores.\n\n' + dados;
     if (escritos.has(pedido)) return escritos.get(pedido);
     const promessa = new Promise((ok, erro) => {
       const p = spawn(claudeBin, ['-p', '--output-format', 'json', '--model', 'sonnet', '--effort', 'low',

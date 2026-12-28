@@ -619,7 +619,7 @@ button{font-family:inherit;color:inherit}
 .ges-chip{font-size:11px;padding:2px 8px;border-radius:20px;background:#eef0f2;color:#4a4d52;white-space:nowrap}
 .ges-chip.urg{background:#fdecec;color:#b3261e}.ges-chip.aten{background:#fbf1da;color:#8a5c00}.ges-chip.ok{background:#e5f4ec;color:var(--ok)}
 .ges-chip.cheio{background:#b3261e;color:#fff}
-.ges-par{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0 6px}
+.ges-par{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:6px;margin:8px 0 6px}
 .ges-par b{font-size:13px;white-space:nowrap}
 .ges-barra{height:5px;border-radius:5px;background:#eef0f2;overflow:hidden}
 .ges-barra i{display:block;height:100%;background:var(--ok)}
@@ -632,3 +632,26 @@ button{font-family:inherit;color:inherit}
 a.btn.wide{display:block;text-align:center;text-decoration:none;box-sizing:border-box}
 .tabs{flex-wrap:wrap}
 .tabs .tab{flex:1 0 25%}
+
+/* ---------- painel grande da gestão ---------- */
+#ges-painel{position:absolute;left:10px;right:10px;bottom:10px;z-index:30;overflow:auto;background:var(--panel);
+  border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:0 18px 14px;cursor:default;font-size:14px}
+#ges-painel.hidden{display:none}
+#ges-painel header{position:sticky;top:0;z-index:1;background:var(--panel);display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:12px 0 10px;border-bottom:1px solid var(--line);margin-bottom:10px}
+#ges-painel h2{margin:0;font:700 19px var(--f-display)}
+#ges-painel .ges-abas{margin:0;min-width:270px}
+#ges-painel .ges-acoes{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+#ges-painel a.btn{text-decoration:none}
+#ges-painel .ges-kpis{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+#ges-painel .ges-kpi b{font-size:28px}
+#ges-painel .ges-botoes{max-width:480px}
+#ges-painel .ges-botoes .ent-sel{flex:1;margin:0}
+.ges-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:10px;align-items:start;margin-top:10px}
+#ges-painel .ges-card{margin:0;padding:12px 14px}
+#ges-painel .ges-top>b{font-size:17px}
+#ges-painel .ges-saldo{font-size:22px}
+#ges-painel .ges-sub,#ges-painel .ges-chip,#ges-painel .ges-mais,#ges-painel .ges-res{font-size:13px}
+#ges-painel .ges-par b{font-size:17px}
+#ges-painel .ges-analise{font-size:14px;max-width:900px}
+.ges-copia{margin-top:9px;border:1px solid var(--line);background:var(--panel-2);border-radius:8px;padding:5px 10px;font:600 12.5px var(--f-ui);cursor:pointer}
+.ges-copia:hover{background:#eceef1}
