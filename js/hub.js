@@ -90,6 +90,7 @@
       ${campo('cx-url', 'Link do painel', c.url, 'https://…')}
       ${campo('cx-codigo', 'Link do código (Apps Script)', c.codigo, 'opcional')}
       ${campo('cx-site', 'Link do site', c.site, 'opcional')}
+      ${campo('cx-pasta', 'Pasta do projeto neste computador (para os agentes trabalharem nela)', c.pasta, 'C:\\Users\\...\\empresa')}
       ${campo('cx-desc', 'O que é', c.desc, 'uma frase')}
       <p class="hint" id="cx-erro" style="color:var(--warn)"></p>
       <button class="btn primary wide" id="cx-ok">Salvar</button>
@@ -100,9 +101,10 @@
       const v = id => $('#' + id).value.trim();
       const novo = Object.assign({}, c, {
         id: c.id || 'cx-' + Date.now(), emoji: c.emoji || '🔗',
-        nome: v('cx-nome'), sub: v('cx-sub'), url: v('cx-url'), codigo: v('cx-codigo'), site: v('cx-site'), desc: v('cx-desc')
+        nome: v('cx-nome'), sub: v('cx-sub'), url: v('cx-url'), codigo: v('cx-codigo'), site: v('cx-site'), desc: v('cx-desc'), pasta: v('cx-pasta').replace(/^"|"$/g, '')
       });
-      if (!novo.nome || !linkOk(novo.url)) { $('#cx-erro').textContent = 'Preencha a empresa e um link começando com https://'; return; }
+      if (!novo.nome || !(linkOk(novo.url) || (!novo.url && novo.pasta))) {
+        $('#cx-erro').textContent = 'Preencha a empresa e um link (https://) ou a pasta do projeto'; return; }
       const lista = itens.slice();
       if (i == null) lista.push(novo); else lista[i] = novo;
       const r = await salvar(lista);
@@ -123,7 +125,7 @@
     if (b.id === 'hub-nova') return formulario(null);
     if (b.dataset.editar != null) return formulario(Number(b.dataset.editar));
     if (b.dataset.copiar != null) {
-      const url = itens[Number(b.dataset.copiar)].url;
+      const c = itens[Number(b.dataset.copiar)], url = c.url || c.pasta;
       // fora de https/localhost (ex.: celular pelo Tailscale) não há clipboard
       try { await navigator.clipboard.writeText(url); b.textContent = 'Copiado'; }
       catch (err) { window.prompt('Copie o link:', url); }

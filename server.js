@@ -667,25 +667,47 @@ const SETORES = {
   contabil: 'Contábil & Fechamento', planejamento: 'Planejamento', relacionamento: 'Relacionamento'
 };
 
-/** quem responde por um id: o sistema do registro, ou o setor usando o
-    sistema que a maioria dos agentes dele usa */
+/** onde o agente pode trabalhar: sistemas com pasta + conexões com pasta */
+function projetos() {
+  const lista = {};
+  for (const [id, x] of Object.entries(lerRegistro()))
+    if (id !== 'exemplo' && x && x.pasta) lista[id] = { nome: x.nome || id, pasta: x.pasta };
+  let itens = [];
+  try { itens = JSON.parse(fs.readFileSync(CONEXOES, 'utf8')).itens || []; } catch (e) { /* sem conexões */ }
+  const jaTem = new Set(Object.values(lista).map(p => path.resolve(p.pasta).toLowerCase()));
+  for (const c of itens)
+    if (c.pasta && !jaTem.has(path.resolve(c.pasta).toLowerCase()))
+      lista[c.id] = { nome: c.nome + (c.sub ? ' — ' + c.sub : ''), pasta: c.pasta };
+  return lista;
+}
+
+/** id = "quem--projeto": quem é setor-fiscal, agente-<chave> ou um sistema */
 function alvoDe(id) {
-  const reg = lerRegistro();
-  if (!id.startsWith('setor-')) return { s: reg[id], papel: PAPEL };
-  const dept = id.slice(6);
-  if (!SETORES[dept]) return { s: null };
-  const time = equipeDoDisco().filter(a => a.dept === dept && !a.boss);
+  const [quem, projeto] = id.split('--');
+  const todos = projetos();
+  const equipe = equipeDoDisco();
+  let time, intro;
+  if (quem.startsWith('setor-') && SETORES[quem.slice(6)]) {
+    time = equipe.filter(a => a.dept === quem.slice(6) && !a.boss);
+    intro = 'Você responde pelo departamento ' + SETORES[quem.slice(6)] + ' do escritório contábil, ' +
+      'falando em nome dos especialistas abaixo. Diga qual especialista trata o assunto.';
+  } else if (quem.startsWith('agente-')) {
+    time = equipe.filter(a => String(a.key || a.id) === quem.slice(7)).slice(0, 1);
+    if (!time.length) return { s: null };
+    intro = 'Você é ' + time[0].name + ', especialista do escritório contábil.';
+  } else {
+    return { s: todos[projeto || quem], papel: PAPEL };
+  }
   const votos = {};
-  for (const a of time) if (reg[a.sistema] && reg[a.sistema].pasta) votos[a.sistema] = (votos[a.sistema] || 0) + 1;
-  const sis = Object.keys(votos).sort((a, b) => votos[b] - votos[a])[0];
-  const papel = ('Você responde pelo departamento ' + SETORES[dept] + ' do escritório contábil, ' +
-    'falando em nome dos especialistas abaixo. Responda em português do Brasil, direto e prático, ' +
-    'e diga qual especialista trata o assunto. Se a pergunta depender de dado de cliente que você ' +
-    'não tem, diga isso em vez de inventar. Se for sobre o sistema, investigue o projeto em que está.\n\n' +
-    'Especialistas do setor:\n' +
+  for (const a of time) if (todos[a.sistema]) votos[a.sistema] = (votos[a.sistema] || 0) + 1;
+  const padrao = Object.keys(votos).sort((a, b) => votos[b] - votos[a])[0];
+  const s = todos[projeto] || todos[padrao];
+  const papel = (intro + ' Responda em português do Brasil, direto e prático. Se a pergunta depender ' +
+    'de dado de cliente que você não tem, diga isso em vez de inventar. Você está na pasta do projeto ' +
+    (s ? '"' + s.nome + '"' : '') + ': investigue os arquivos dele quando a pergunta for sobre ele.\n\n' +
     time.map(a => '- ' + a.name + ' (' + a.role + ')' + (a.desc ? ': ' + a.desc : '') +
       (a.skillFull ? '\n  ' + String(a.skillFull).slice(0, 600) : '')).join('\n')).slice(0, 8000);
-  return { s: reg[sis], papel };
+  return { s, papel };
 }
 
 /* ---- prints e PDFs mandados na conversa ---- */
@@ -1012,6 +1034,10 @@ const servidor = http.createServer(async (req, res) => {
     return;
   }
 
+  if (rota === '/api/projetos' && req.method === 'GET') {
+    return json(res, 200, { projetos: Object.entries(projetos()).map(([id, p]) => ({ id, nome: p.nome })) });
+  }
+
   /* conexões da aba Hub */
   if (rota === '/api/conexoes' && req.method === 'GET') {
     try { return json(res, 200, JSON.parse(fs.readFileSync(CONEXOES, 'utf8'))); }
@@ -1026,6 +1052,8 @@ const servidor = http.createServer(async (req, res) => {
         const link = u => !u || /^https?:\/\/\S+$/i.test(u);
         if (!Array.isArray(d.itens) || d.itens.some(c => !c || !c.nome || ![c.url, c.codigo, c.site].every(link)))
           return json(res, 400, { ok: false, motivo: 'conexão sem nome ou com link inválido' });
+        const semPasta = d.itens.find(c => c.pasta && !fs.existsSync(c.pasta));
+        if (semPasta) return json(res, 400, { ok: false, motivo: 'pasta não encontrada: ' + semPasta.pasta });
         if (fs.existsSync(CONEXOES)) fs.copyFileSync(CONEXOES, CONEXOES.replace('.json', '.bak.json'));
         fs.writeFileSync(CONEXOES, JSON.stringify({ itens: d.itens }, null, 2));
         json(res, 200, { ok: true });

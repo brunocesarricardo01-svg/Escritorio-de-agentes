@@ -12,7 +12,7 @@
    =========================================================== */
 const CONVERSA = (() => {
 
-  let id = null, nome = 'Agente', modo = 'investigar', timer = null;
+  let id = null, quem = null, nome = 'Agente', modo = 'investigar', timer = null;
   let anexos = [];                 // { nome, dados (data URL) }
   let enviando = false, ultimoHtml = '';
   let ouvir = false, falado = null; // ler respostas em voz alta
@@ -52,16 +52,35 @@ const CONVERSA = (() => {
     catch (e) { claude = null; }
   }
 
-  function abrir(novoId, comQuem) {
-    if (novoId !== id) { anexos = []; el.texto().value = ''; el.linhas().innerHTML = ''; ultimoHtml = ''; }
+  /** cada projeto tem a sua conversa: o id é "quem--projeto" */
+  function usarProjeto(projeto) {
+    const novoId = projeto ? quem + '--' + projeto : quem;
+    if (novoId !== id) { el.linhas().innerHTML = ''; ultimoHtml = ''; falado = null; }
     id = novoId;
+  }
+
+  async function carregarProjetos(padrao) {
+    let lista = [];
+    try { lista = (await (await fetch('/api/projetos')).json()).projetos || []; } catch (e) {}
+    const salvo = localStorage.getItem('projeto:' + quem);
+    const escolhido = [salvo, padrao].find(p => lista.some(x => x.id === p)) || (lista[0] && lista[0].id) || '';
+    $('cv-projeto').innerHTML = lista.map(p =>
+      `<option value="${esc(p.id)}" ${p.id === escolhido ? 'selected' : ''}>${esc(p.nome)}</option>`).join('');
+    usarProjeto(escolhido);
+    atualizar();
+  }
+
+  function abrir(novoQuem, comQuem, projetoPadrao) {
+    if (novoQuem !== quem) { anexos = []; el.texto().value = ''; el.linhas().innerHTML = ''; ultimoHtml = ''; }
+    quem = novoQuem;
+    id = null;
     nome = comQuem || 'Agente';
     falado = null;
     el.painel().classList.remove('hidden');
     pintarAtalhos();
     pintarAnexos();
     checarLogin().then(atualizar);
-    atualizar();
+    carregarProjetos(projetoPadrao);
     clearInterval(timer);
     timer = setInterval(atualizar, 2500);
     el.texto().focus();
@@ -77,7 +96,7 @@ const CONVERSA = (() => {
   const aberto = () => !el.painel().classList.contains('hidden');
 
   function pintarAtalhos() {
-    const lista = String(id).startsWith('setor-') ? ATALHOS.setor : ATALHOS.padrao;
+    const lista = String(quem).startsWith('setor-') ? ATALHOS.setor : ATALHOS.padrao;
     el.atalhos().innerHTML = lista.map(t => `<button>${esc(t)}</button>`).join('');
     el.atalhos().querySelectorAll('button').forEach((b, i) =>
       b.addEventListener('click', () => { el.texto().value = lista[i]; el.texto().focus(); }));
@@ -227,6 +246,11 @@ const CONVERSA = (() => {
       modo = b.dataset.modo;
     }));
     $('cv-mic').addEventListener('click', ligarMic);
+    $('cv-projeto').addEventListener('change', e => {
+      localStorage.setItem('projeto:' + quem, e.target.value);
+      usarProjeto(e.target.value);
+      atualizar();
+    });
     $('cv-ouvir').addEventListener('click', () => {
       ouvir = !ouvir;
       $('cv-ouvir').classList.toggle('on', ouvir);

@@ -482,3 +482,5 @@ button{font-family:inherit;color:inherit}
 .cv-anexo button{border:0;background:none;cursor:pointer;color:var(--txt-dim)}
 .clockbox{cursor:pointer}
 .clockbox:hover #shift{text-decoration:underline}
+.cv-projeto{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--txt-dim);margin-bottom:8px}
+.cv-projeto select{flex:1;max-width:420px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg-2);color:var(--txt)}

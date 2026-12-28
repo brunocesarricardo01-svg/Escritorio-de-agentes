@@ -1338,7 +1338,7 @@ function abrirSetor(dept) {
   mon.vazio.classList.remove('on');
   mon.saida.classList.add('hidden');
   mon.el.classList.remove('hidden');
-  CONVERSA.abrir('setor-' + dept, r.short);
+  CONVERSA.abrir('setor-' + dept, r.short, time[0] && time[0].sistema);
 }
 
 /** em qual departamento o clique caiu (chão da sala) */
@@ -1471,7 +1471,7 @@ $('#mon-chat').addEventListener('click', () => {
   if (CONVERSA.aberto()) { CONVERSA.fechar(); return; }
   if (!mon.id) { toast('Esse agente não tem sistema para investigar.'); return; }
   mon.saida.classList.add('hidden'); mon.vendoLog = false;
-  CONVERSA.abrir(mon.id, mon.agente && mon.agente.name);
+  CONVERSA.abrir('agente-' + (mon.agente.key || mon.agente.id), mon.agente.name, mon.id);
 });
 $('#mon-x').addEventListener('click', fecharMonitor);
 $('#mon-aba').addEventListener('click', () => {
