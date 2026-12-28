@@ -122,51 +122,11 @@
       </div>
     </section>
 
-    <!-- HUB DE SERVIÇOS -->
+    <!-- CONEXÕES COM AS EMPRESAS -->
     <section class="tabpane" id="pane-hub">
-      <div class="panehead"><h2>Hub de Serviços Financeiros</h2></div>
-      <p class="hint">Os sistemas reais que o escritório atende, com os números do dia e acesso direto a cada painel.</p>
-
-      <div class="hcard">
-        <div class="top">
-          <div class="emo">🏬</div>
-          <div class="nm">Grupo Lunaro <span style="color:var(--txt-dim);font-weight:600">· Central de Lojas</span></div>
-          <span class="tag detectado">dados reais</span>
-        </div>
-        <p class="desc">Financeiro e RH das 4 lojas do grupo — receita por canal, conciliação bancária, DRE. Dados lidos em tempo real do sistema de verdade do Grupo Lunaro.</p>
-        <div class="roomcard" id="lunaro-resumo" style="padding:0;border:none;background:none">
-          <div class="rmeta">Buscando dados reais…</div>
-        </div>
-        <div class="acts" style="margin-top:12px">
-          <a class="mini act" style="text-decoration:none;display:block" href="https://script.google.com/macros/s/AKfycbx4rJdGb84cmT7u4WvvFbP3YcBdTkN0jXQ9gntPU-zK32-ZkA12_wJFzR5Xj8nsI2JC/exec" target="_blank" rel="noopener">↗ Abrir painel ao vivo</a>
-        </div>
-      </div>
-
-      <div class="hcard">
-        <div class="top">
-          <div class="emo">🧾</div>
-          <div class="nm">GFI BPO <span style="color:var(--txt-dim);font-weight:600">· Grupo Meridian</span></div>
-          <span class="tag sugerido">em reconstrução</span>
-        </div>
-        <p class="desc">Financeiro, RH e Fiscal das empresas atendidas pelo GFI. Versão atual em revisão — o novo formato está sendo testado no Grupo Lunaro.</p>
-        <div class="acts">
-          <a class="mini act" style="text-decoration:none;display:block" href="https://www.bruno-ricardo.com/" target="_blank" rel="noopener">↗ Abrir site</a>
-        </div>
-      </div>
-
-      <div class="hcard">
-        <div class="top">
-          <div class="emo">🏋️</div>
-          <div class="nm">Vinko <span style="color:var(--txt-dim);font-weight:600">· app de treino</span></div>
-          <span class="tag detectado">repositório mapeado</span>
-        </div>
-        <p class="desc">App de treino (React + Vite + Supabase) — login, área do personal, do aluno, modo solo, corrida e meditação. Landing institucional hospedada à parte via Cloudflare.</p>
-        <div class="acts" style="display:flex;flex-direction:column;gap:6px">
-          <a class="mini act" style="text-decoration:none;display:block" href="https://github.com/brunocesarricardo01-svg/treino-app" target="_blank" rel="noopener">↗ Repositório (GitHub)</a>
-          <a class="mini act" style="text-decoration:none;display:block" href="https://treino-homolog.vercel.app" target="_blank" rel="noopener">↗ Deploy (Vercel)</a>
-          <a class="mini act" style="text-decoration:none;display:block" href="https://vinkoapp.com.br" target="_blank" rel="noopener">↗ Site institucional</a>
-        </div>
-      </div>
+      <div class="panehead"><h2>Conexões das empresas</h2></div>
+      <p class="hint">Os sistemas de cada empresa, com acesso direto ao painel e ao código.</p>
+      <div id="hub-lista"></div>
     </section>
   </aside>
 </div>
@@ -252,52 +212,6 @@
 <script src="js/reuniao.js"></script>
 <script src="js/avisos.js"></script>
 <script src="js/app.js"></script>
-<script>
-(() => {
-  const CORES = ['#2563eb', '#22c55e', '#f59e0b', '#ec4899'];
-  const alvo = document.getElementById('lunaro-resumo');
-  if (!alvo) return;
-
-  const fmtR$ = n => 'R$ ' + Number(n).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const fmtMes = m => { // "2026-11" -> "nov/2026"
-    const [a, mm] = String(m || '').split('-');
-    const nomes = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
-    return mm ? nomes[Number(mm) - 1] + '/' + a : '';
-  };
-  const statusTxt = s => ({
-    fechado: 'fechado', fechado_ressalvas: 'fechado, com ressalvas',
-    pendente: 'mês ainda não fechado', sem_dado: 'sem dado'
-  }[s] || s || 'sem dado');
-
-  async function carregar() {
-    let d;
-    try { d = await fetch('/api/lunaro/resumo').then(r => r.json()); }
-    catch (e) { d = { ok: false, motivo: 'escritório sem resposta' }; }
-
-    if (!d || !d.ok) {
-      alvo.innerHTML = `<div class="rmeta" style="color:var(--warn)">Não consegui ler os dados agora` +
-        (d && d.motivo ? ' — ' + d.motivo.replace(/[<>]/g, '') : '') + `.</div>`;
-      return;
-    }
-
-    const max = Math.max(1, ...d.lojas.map(l => l.receita || 0));
-    alvo.innerHTML = `<div class="rmeta" style="margin:0 0 6px">Receita do mês por unidade` +
-      (d.lojas[0] && d.lojas[0].mes ? ' · ' + fmtMes(d.lojas[0].mes) : '') + `</div>` +
-      d.lojas.map((l, i) => {
-        const pct = l.receita ? Math.max(4, Math.round(100 * l.receita / max)) : 2;
-        const cor = CORES[i % CORES.length];
-        const corTxt = l.status === 'pendente' || l.status === 'sem_dado' ? 'var(--warn)' : 'var(--txt-dim)';
-        return `<div class="bar"><i style="width:${pct}%;background:${cor}"></i></div>` +
-               `<div class="rmeta">${l.nome || l.loja} — ${l.receita != null ? fmtR$(l.receita) : 'sem dado'} ` +
-               `<span style="color:${corTxt}">· ${statusTxt(l.status)}</span></div>`;
-      }).join('') +
-      `<div class="rmeta" style="margin-top:6px;color:var(--txt-dim)">atualizado agora · ` +
-      new Date(d.geradoEm).toLocaleString('pt-BR') + `</div>`;
-  }
-
-  carregar();
-  setInterval(carregar, 5 * 60 * 1000);
-})();
-</script>
+<script src="js/hub.js"></script>
 </body>
 </html>

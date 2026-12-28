@@ -60,6 +60,7 @@ const ORIGIN_OK = new RegExp('^http://(localhost|127\\.0\\.0\\.1|\\[::1\\]' +
   (HOSTS_EXTRA.length ? '|' + HOSTS_EXTRA.join('|') : '') + '):' + PORT + '$', 'i');
 
 const REGISTRO = path.join(ROOT, 'data', 'sistemas.json');
+const CONEXOES = path.join(ROOT, 'data', 'conexoes.json');
 // primeira vez: o registro nasce do exemplo, que já traz o agente de demonstração
 if (!fs.existsSync(REGISTRO)) {
   try { fs.copyFileSync(path.join(ROOT, 'data', 'sistemas.exemplo.json'), REGISTRO); } catch (e) { /* segue vazio */ }
@@ -933,6 +934,28 @@ const servidor = http.createServer(async (req, res) => {
         fs.writeFileSync(EQUIPE, JSON.stringify({ team: d.team, v: 1 }, null, 2));
       } catch (e) { return json(res, 500, { ok: false, motivo: e.message }); }
       json(res, 200, { ok: true, n: d.team.length });
+    });
+    return;
+  }
+
+  /* conexões da aba Hub */
+  if (rota === '/api/conexoes' && req.method === 'GET') {
+    try { return json(res, 200, JSON.parse(fs.readFileSync(CONEXOES, 'utf8'))); }
+    catch (e) { return json(res, 200, { itens: null }); }
+  }
+  if (rota === '/api/conexoes' && req.method === 'PUT') {
+    let bruto = '';
+    req.on('data', c => { bruto += c; if (bruto.length > 2e5) req.destroy(); });
+    req.on('end', () => {
+      try {
+        const d = JSON.parse(bruto);
+        const link = u => !u || /^https?:\/\/\S+$/i.test(u);
+        if (!Array.isArray(d.itens) || d.itens.some(c => !c || !c.nome || ![c.url, c.codigo, c.site].every(link)))
+          return json(res, 400, { ok: false, motivo: 'conexão sem nome ou com link inválido' });
+        if (fs.existsSync(CONEXOES)) fs.copyFileSync(CONEXOES, CONEXOES.replace('.json', '.bak.json'));
+        fs.writeFileSync(CONEXOES, JSON.stringify({ itens: d.itens }, null, 2));
+        json(res, 200, { ok: true });
+      } catch (e) { json(res, 400, { ok: false, motivo: e.message }); }
     });
     return;
   }
