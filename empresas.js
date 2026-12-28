@@ -1,0 +1,347 @@
+/* ===========================================================
+   empresas.js — a rotina fiscal de cada empresa
+
+   Cada empresa tem uma pasta (xml-vendas, xml-compras, relatorios),
+   onde os agentes também trabalham. Aqui entram os XMLs, sai a
+   apuração do mês e, com o certificado A1, as notas de compra são
+   buscadas na distribuição da Sefaz (NFeDistribuicaoDFe).
+
+   Certificado e senha NÃO vão para a pasta da empresa (que os agentes
+   leem): ficam em data/certificados, com a senha cifrada pelo Windows.
+   =========================================================== */
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+const zlib = require('zlib');
+const tls = require('tls');
+const https = require('https');
+const { spawnSync } = require('child_process');
+
+module.exports = function (raiz) {
+  const ARQ = path.join(raiz, 'data', 'empresas.json');
+  const CERTS = path.join(raiz, 'data', 'certificados');
+  const BASE = path.join(os.homedir(), 'Documents', 'Empresas GFI');
+
+  const ler = () => {
+    try { return JSON.parse(fs.readFileSync(ARQ, 'utf8')); }
+    catch (e) { if (fs.existsSync(ARQ)) throw new Error('data/empresas.json está com erro'); return []; }
+  };
+  const gravar = l => { fs.mkdirSync(path.dirname(ARQ), { recursive: true }); fs.writeFileSync(ARQ, JSON.stringify(l, null, 2)); };
+  const achar = id => ler().find(e => e.id === id);
+  const atualizar = (id, muda) => {
+    const l = ler(), e = l.find(x => x.id === id);
+    if (e) { Object.assign(e, muda); gravar(l); }
+    return e;
+  };
+
+  /* ---------------- cadastro ---------------- */
+  function salvar(b) {
+    const cnpj = String(b.cnpj || '').replace(/\D/g, '');
+    const nome = String(b.nome || '').trim().slice(0, 80);
+    if (!nome || cnpj.length !== 14) throw new Error('informe o nome e o CNPJ com 14 números');
+    const l = ler();
+    const antes = l.find(e => e.id === cnpj);
+    const pasta = String(b.pasta || '').replace(/^"|"$/g, '').trim() ||
+      (antes && antes.pasta) || path.join(BASE, nome.replace(/[<>:"/\\|?*]+/g, ' ').trim());
+    for (const sub of ['xml-vendas', 'xml-compras', 'relatorios']) fs.mkdirSync(path.join(pasta, sub), { recursive: true });
+    const nova = Object.assign({}, antes, {
+      id: cnpj, cnpj, nome, pasta,
+      uf: String(b.uf || 'SP').toUpperCase().slice(0, 2),
+      regime: ['simples', 'presumido', 'real'].includes(b.regime) ? b.regime : 'simples',
+      anexo: ['I', 'II', 'III'].includes(b.anexo) ? b.anexo : 'I',
+      rbt12: Math.max(0, Number(b.rbt12) || 0),
+      auto: !!b.auto
+    });
+    if (antes) l[l.indexOf(antes)] = nova; else l.push(nova);
+    gravar(l);
+    return nova;
+  }
+
+  /** sai da lista; a pasta e os XMLs ficam onde estão */
+  function remover(id) {
+    tirarCertificado(id);
+    gravar(ler().filter(e => e.id !== id));
+  }
+
+  /* ---------------- ZIP (os XMLs costumam vir zipados) ---------------- */
+  function abrirZip(buf) {
+    let fim = buf.length - 22;
+    while (fim >= 0 && buf.readUInt32LE(fim) !== 0x06054b50) fim--;
+    if (fim < 0) throw new Error('ZIP inválido');
+    let p = buf.readUInt32LE(fim + 16);
+    const saida = [];
+    let total = 0;
+    for (let i = 0; i < buf.readUInt16LE(fim + 10) && saida.length < 5000; i++) {
+      const metodo = buf.readUInt16LE(p + 10), tam = buf.readUInt32LE(p + 20);
+      const n = buf.readUInt16LE(p + 28), ex = buf.readUInt16LE(p + 30), co = buf.readUInt16LE(p + 32);
+      const local = buf.readUInt32LE(p + 42);
+      const nome = buf.toString('utf8', p + 46, p + 46 + n);
+      p += 46 + n + ex + co;
+      if (!/\.xml$/i.test(nome)) continue;
+      const ini = local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28);
+      const bruto = buf.subarray(ini, ini + tam);
+      const dados = metodo === 0 ? bruto : zlib.inflateRawSync(bruto, { maxOutputLength: 5e6 });
+      total += dados.length;
+      if (total > 3e8) throw new Error('ZIP grande demais');
+      saida.push(dados);
+    }
+    return saida;
+  }
+
+  /* ---------------- ler um XML de NF-e / NFC-e ---------------- */
+  const tag = (x, n) => { const m = new RegExp('<(?:\\w+:)?' + n + '(?:\\s[^>]*)?>([^<]*)<').exec(x || ''); return m ? m[1].trim() : ''; };
+  const grupo = (x, n) => { const m = new RegExp('<(?:\\w+:)?' + n + '(?:\\s[^>]*)?>([\\s\\S]*?)</(?:\\w+:)?' + n + '>').exec(x || ''); return m ? m[1] : ''; };
+  const num = v => Number(v) || 0;
+
+  function lerXml(x) {
+    if (/<(\w+:)?procEventoNFe|<(\w+:)?evento[\s>]/.test(x))
+      return tag(x, 'tpEvento') === '110111' ? { evento: 'cancelamento', chave: tag(x, 'chNFe') } : null;
+    const inf = /Id="NFe(\d{44})"/.exec(x);
+    if (!inf) return null;
+    const ide = grupo(x, 'ide'), emit = grupo(x, 'emit'), dest = grupo(x, 'dest');
+    const itens = (x.match(/<(\w+:)?det[\s>][\s\S]*?<\/(\w+:)?det>/g) || []).map(d => {
+      const p = grupo(d, 'prod'), icms = grupo(d, 'ICMS'), pis = grupo(d, 'PIS');
+      return {
+        cfop: tag(p, 'CFOP'), ncm: tag(p, 'NCM'),
+        csosn: tag(icms, 'CSOSN') || tag(icms, 'CST'), cstPis: tag(pis, 'CST'),
+        valor: num(tag(p, 'vProd')) - num(tag(p, 'vDesc')) + num(tag(p, 'vFrete')) + num(tag(p, 'vSeg')) + num(tag(p, 'vOutro'))
+      };
+    });
+    const status = tag(grupo(x, 'protNFe'), 'cStat');
+    return {
+      chave: inf[1], mes: (tag(ide, 'dhEmi') || tag(ide, 'dEmi')).slice(0, 7),
+      modelo: tag(ide, 'mod'), saida: tag(ide, 'tpNF') === '1', finalidade: tag(ide, 'finNFe'),
+      emit: tag(emit, 'CNPJ'), dest: tag(dest, 'CNPJ') || tag(dest, 'CPF'),
+      total: num(tag(grupo(x, 'ICMSTot'), 'vNF')), negada: !!status && !['100', '150'].includes(status), itens
+    };
+  }
+
+  /* ---------------- receber XMLs ---------------- */
+  function receber(id, nome, dados64) {
+    const e = achar(id);
+    if (!e) throw new Error('empresa não cadastrada');
+    const buf = Buffer.from(String(dados64 || '').replace(/^data:[^,]*,/, ''), 'base64');
+    const arquivos = /\.zip$/i.test(nome) ? abrirZip(buf) : [buf];
+    const r = { vendas: 0, compras: 0, cancelamentos: 0, recusados: 0 };
+    for (const a of arquivos) {
+      const n = lerXml(a.toString('utf8'));
+      if (!n) { r.recusados++; continue; }
+      if (n.evento) {
+        fs.writeFileSync(path.join(e.pasta, 'xml-vendas', n.chave.replace(/\D/g, '') + '-cancelamento.xml'), a);
+        r.cancelamentos++; continue;
+      }
+      if (n.emit !== e.cnpj && n.dest !== e.cnpj) { r.recusados++; continue; }   // nota de outra empresa
+      const destino = n.emit === e.cnpj && n.saida ? 'vendas' : 'compras';
+      fs.writeFileSync(path.join(e.pasta, 'xml-' + destino, n.chave + '.xml'), a);
+      r[destino]++;
+    }
+    return r;
+  }
+
+  /* ---------------- apuração do mês ---------------- */
+  const FAIXAS = {   // LC 123/2006, válidas até a competência 12/2026
+    I:   [[180000, 4, 0], [360000, 7.3, 5940], [720000, 9.5, 13860], [1800000, 10.7, 22500], [3600000, 14.3, 87300], [4800000, 19, 378000]],
+    II:  [[180000, 4.5, 0], [360000, 7.8, 5940], [720000, 10, 13860], [1800000, 11.2, 22500], [3600000, 14.7, 85500], [4800000, 30, 720000]],
+    III: [[180000, 6, 0], [360000, 11.2, 9360], [720000, 13.5, 17640], [1800000, 16, 35640], [3600000, 21, 125640], [4800000, 33, 648000]]
+  };
+  const VENDA = /^[567](1[0-2]\d|40[1-5]|65\d|667|933)$/;
+  const DEVOLUCAO = /^[1256](20[1-4]|41[01])$/;
+  const MONOFASICO = /^(2201|2202|2203|2710|3003|3004|330[3-7]|3401|4011|4013)/;
+  const c2 = v => Math.round(v * 100) / 100;
+
+  function notasDe(e) {
+    const notas = new Map(), canceladas = new Set();
+    for (const sub of ['xml-vendas', 'xml-compras']) {
+      const dir = path.join(e.pasta, sub);
+      if (!fs.existsSync(dir)) continue;
+      for (const f of fs.readdirSync(dir)) {
+        if (!/\.xml$/i.test(f)) continue;
+        const n = lerXml(fs.readFileSync(path.join(dir, f), 'utf8'));
+        if (!n) continue;
+        if (n.evento) canceladas.add(n.chave); else notas.set(n.chave, n);
+      }
+    }
+    return [...notas.values()].filter(n => !n.negada && !canceladas.has(n.chave));
+  }
+
+  function apurar(id, mes) {
+    const e = achar(id);
+    if (!e) throw new Error('empresa não cadastrada');
+    const todas = notasDe(e);
+    const meses = [...new Set(todas.map(n => n.mes))].sort().reverse();
+    mes = mes || meses[0] || new Date().toISOString().slice(0, 7);
+    const r = {
+      empresa: e.nome, cnpj: e.cnpj, regime: e.regime, mes, meses,
+      notasVenda: 0, notasCompra: 0, receita: 0, devolucoes: 0, compras: 0,
+      receitaComSt: 0, receitaMonofasica: 0, porCfop: {}, outrasSaidas: {}, avisos: []
+    };
+    for (const n of todas.filter(x => x.mes === mes)) {
+      const propria = n.emit === e.cnpj;
+      const ehDevolucao = n.itens.some(i => DEVOLUCAO.test(i.cfop));
+      if (ehDevolucao) {
+        // devolução de venda: a nota de entrada é nossa, ou é a nota do cliente para nós
+        if ((propria && !n.saida) || (!propria && n.dest === e.cnpj))
+          r.devolucoes += n.itens.filter(i => DEVOLUCAO.test(i.cfop)).reduce((s, i) => s + i.valor, 0);
+        continue;
+      }
+      if (!(propria && n.saida)) { r.notasCompra++; r.compras += n.total; continue; }
+      r.notasVenda++;
+      for (const i of n.itens) {
+        if (!VENDA.test(i.cfop)) { r.outrasSaidas[i.cfop] = c2((r.outrasSaidas[i.cfop] || 0) + i.valor); continue; }
+        r.receita += i.valor;
+        r.porCfop[i.cfop] = c2((r.porCfop[i.cfop] || 0) + i.valor);
+        if (i.csosn === '500' || i.csosn === '60' || /^[56]40[45]$/.test(i.cfop)) r.receitaComSt += i.valor;
+        if (MONOFASICO.test(i.ncm)) r.receitaMonofasica += i.valor;
+      }
+    }
+    for (const k of ['receita', 'devolucoes', 'compras', 'receitaComSt', 'receitaMonofasica']) r[k] = c2(r[k]);
+    r.receitaLiquida = c2(Math.max(0, r.receita - r.devolucoes));
+
+    if (e.regime !== 'simples') r.avisos.push('Estimativa automática só para Simples Nacional. Para ' + e.regime + ', peça a análise ao setor Fiscal.');
+    else if (mes > '2026-12') r.avisos.push('A partir de 2027 a Reforma Tributária muda o Simples: a estimativa automática não vale para ' + mes + '.');
+    else if (!e.rbt12) r.avisos.push('Informe a receita dos últimos 12 meses (RBT12) no cadastro para estimar o DAS.');
+    else if (e.rbt12 > 4800000) r.avisos.push('RBT12 acima de R$ 4,8 milhões: fora do Simples.');
+    else {
+      const [, aliq, deduz] = FAIXAS[e.anexo].find(f => e.rbt12 <= f[0]);
+      const efetiva = (e.rbt12 * aliq / 100 - deduz) / e.rbt12;
+      r.das = { anexo: e.anexo, aliquotaEfetiva: c2(efetiva * 100), valor: c2(r.receitaLiquida * efetiva) };
+      r.avisos.push('DAS estimado sem abater ST nem monofásico. Confira no PGDAS-D.');
+      if (e.rbt12 > 3600000) r.avisos.push('Acima do sublimite de R$ 3,6 milhões: ICMS e ISS são recolhidos por fora.');
+    }
+    if (r.receitaMonofasica) r.avisos.push('Há itens com NCM de possível PIS/COFINS monofásico: confira a segregação.');
+    if (r.receitaComSt) r.avisos.push('Há vendas com ICMS já retido por substituição tributária: confira a segregação.');
+
+    const reais = v => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    const md = [`# Apuração ${mes} — ${e.nome} (${e.cnpj})`, `Regime: ${e.regime}${e.regime === 'simples' ? ' · Anexo ' + e.anexo : ''} · RBT12: ${reais(e.rbt12)}`, '',
+      `- Notas de venda: ${r.notasVenda}`, `- Receita de vendas: ${reais(r.receita)}`, `- Devoluções: ${reais(r.devolucoes)}`,
+      `- Receita líquida: ${reais(r.receitaLiquida)}`, `- Notas de compra: ${r.notasCompra} (${reais(r.compras)})`,
+      `- Vendas com ICMS-ST: ${reais(r.receitaComSt)}`, `- Vendas com NCM possivelmente monofásico: ${reais(r.receitaMonofasica)}`,
+      r.das ? `- DAS estimado: ${reais(r.das.valor)} (alíquota efetiva ${r.das.aliquotaEfetiva}%)` : '', '',
+      '## Receita por CFOP', ...Object.entries(r.porCfop).map(([k, v]) => `- ${k}: ${reais(v)}`), '',
+      '## Saídas fora da receita', ...Object.entries(r.outrasSaidas).map(([k, v]) => `- ${k}: ${reais(v)}`), '',
+      '## Avisos', ...r.avisos.map(a => '- ' + a)].join('\n');
+    fs.mkdirSync(path.join(e.pasta, 'relatorios'), { recursive: true });
+    fs.writeFileSync(path.join(e.pasta, 'relatorios', `apuracao-${mes}.md`), md);
+    return r;
+  }
+
+  /* ---------------- certificado A1 ---------------- */
+  function powershell(script, entrada) {
+    const p = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+      '[Console]::InputEncoding=[Console]::OutputEncoding=[Text.Encoding]::UTF8; ' + script],
+      { input: entrada, encoding: 'utf8', windowsHide: true, timeout: 20000 });
+    if (p.status !== 0) throw new Error('o Windows não conseguiu proteger a senha');
+    return p.stdout.replace(/^﻿/, '').trim();
+  }
+  const cifrar = s => powershell('$s=[Console]::In.ReadToEnd(); ConvertTo-SecureString $s -AsPlainText -Force | ConvertFrom-SecureString', s);
+  const decifrar = s => powershell("$s=ConvertTo-SecureString ([Console]::In.ReadToEnd().Trim()); [Net.NetworkCredential]::new('',$s).Password", s);
+
+  function guardarCertificado(id, dados64, senha) {
+    if (!achar(id)) throw new Error('empresa não cadastrada');
+    const pfx = Buffer.from(String(dados64 || '').replace(/^data:[^,]*,/, ''), 'base64');
+    if (!pfx.length || !senha) throw new Error('escolha o arquivo .pfx e digite a senha');
+    try { tls.createSecureContext({ pfx, passphrase: senha }); }
+    catch (e) {
+      throw new Error(/unsupported/i.test(e.message)
+        ? 'este .pfx usa criptografia antiga; peça à certificadora ou reexporte o certificado pelo Windows com AES256'
+        : 'não consegui abrir o certificado: confira a senha');
+    }
+    fs.mkdirSync(CERTS, { recursive: true });
+    fs.writeFileSync(path.join(CERTS, id + '.pfx'), pfx);
+    fs.writeFileSync(path.join(CERTS, id + '.senha'), cifrar(senha));
+    atualizar(id, { temCert: true, proximaBusca: 0 });
+  }
+
+  function tirarCertificado(id) {
+    for (const ext of ['.pfx', '.senha']) fs.rmSync(path.join(CERTS, id + ext), { force: true });
+    atualizar(id, { temCert: false, auto: false });
+  }
+
+  /* ---------------- buscar notas na Sefaz ---------------- */
+  const UF = { RO: 11, AC: 12, AM: 13, RR: 14, PA: 15, AP: 16, TO: 17, MA: 21, PI: 22, CE: 23, RN: 24, PB: 25, PE: 26, AL: 27,
+    SE: 28, BA: 29, MG: 31, ES: 32, RJ: 33, SP: 35, PR: 41, SC: 42, RS: 43, MS: 50, MT: 51, GO: 52, DF: 53 };
+
+  const envelope = (cnpj, cuf, nsu) =>
+    '<?xml version="1.0" encoding="utf-8"?><soap12:Envelope xmlns:soap12="http://www.w3.org/2003/05/soap-envelope"><soap12:Body>' +
+    '<nfeDistDFeInteresse xmlns="http://www.portalfiscal.inf.br/nfe/wsdl/NFeDistribuicaoDFe"><nfeDadosMsg>' +
+    '<distDFeInt xmlns="http://www.portalfiscal.inf.br/nfe" versao="1.01"><tpAmb>1</tpAmb>' +
+    `<cUFAutor>${cuf}</cUFAutor><CNPJ>${cnpj}</CNPJ><distNSU><ultNSU>${nsu}</ultNSU></distNSU>` +
+    '</distDFeInt></nfeDadosMsg></nfeDistDFeInteresse></soap12:Body></soap12:Envelope>';
+
+  function enviarSefaz(pfx, passphrase, corpo) {
+    const ca = tls.getCACertificates ? [...tls.rootCertificates, ...tls.getCACertificates('system')] : undefined;
+    return new Promise((resolve, reject) => {
+      const req = https.request({
+        host: 'www1.nfe.fazenda.gov.br', path: '/NFeDistribuicaoDFe/NFeDistribuicaoDFe.asmx', method: 'POST',
+        pfx, passphrase, ca, timeout: 60000,
+        headers: {
+          'Content-Type': 'application/soap+xml; charset=utf-8; action="http://www.portalfiscal.inf.br/nfe/wsdl/NFeDistribuicaoDFe/nfeDistDFeInteresse"',
+          'Content-Length': Buffer.byteLength(corpo)
+        }
+      }, res => {
+        let s = '';
+        res.on('data', d => { s += d; if (s.length > 3e7) req.destroy(); });
+        res.on('end', () => res.statusCode === 200 ? resolve(s) : reject(new Error('a Sefaz respondeu HTTP ' + res.statusCode)));
+      });
+      req.on('timeout', () => req.destroy(new Error('a Sefaz demorou demais')));
+      req.on('error', reject);
+      req.end(corpo);
+    });
+  }
+
+  const emBusca = new Set();
+  async function buscar(id, enviar = enviarSefaz) {
+    const e = achar(id);
+    if (!e) throw new Error('empresa não cadastrada');
+    if (!e.temCert) throw new Error('cadastre o certificado A1 primeiro');
+    if (Date.now() < (e.proximaBusca || 0))
+      throw new Error('a Sefaz só permite nova busca depois das ' + new Date(e.proximaBusca).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }));
+    if (emBusca.has(id)) throw new Error('já estou buscando');
+    emBusca.add(id);
+    let completas = 0, resumos = 0, eventos = 0;
+    const fim = (texto, esperar) => {
+      atualizar(id, { ultimaBusca: Date.now(), ultimoResultado: texto, proximaBusca: esperar ? Date.now() + 61 * 60000 : 0 });
+      return { texto, completas, resumos, eventos };
+    };
+    try {
+      const pfx = fs.readFileSync(path.join(CERTS, id + '.pfx'));
+      const senha = enviar === enviarSefaz ? decifrar(fs.readFileSync(path.join(CERTS, id + '.senha'), 'utf8')) : '';
+      let nsu = e.ultNSU || '0'.repeat(15), acabou = false;
+      for (let volta = 0; volta < 10 && !acabou; volta++) {
+        const resp = await enviar(pfx, senha, envelope(e.cnpj, UF[e.uf] || 35, nsu));
+        const stat = tag(resp, 'cStat'), motivo = tag(resp, 'xMotivo');
+        if (stat !== '138' && stat !== '137') return fim(`Sefaz: ${stat} ${motivo}`, stat === '656');
+        for (const m of resp.matchAll(/<docZip[^>]*NSU="(\d+)"[^>]*schema="([\w.]+)"[^>]*>([^<]+)<\/docZip>/g)) {
+          const xml = zlib.gunzipSync(Buffer.from(m[3], 'base64'), { maxOutputLength: 5e6 });
+          const texto = xml.toString('utf8');
+          let destino;
+          if (m[2].startsWith('procNFe')) { destino = path.join('xml-compras', tag(texto, 'chNFe') + '.xml'); completas++; }
+          else if (m[2].startsWith('resNFe')) { destino = path.join('xml-compras', 'resumos', tag(texto, 'chNFe') + '.xml'); resumos++; }
+          else { destino = path.join('xml-compras', 'eventos', m[1] + '.xml'); eventos++; }
+          if (tag(texto, 'tpEvento') === '110111') destino = path.join('xml-compras', tag(texto, 'chNFe') + '-cancelamento.xml');
+          fs.mkdirSync(path.dirname(path.join(e.pasta, destino)), { recursive: true });
+          fs.writeFileSync(path.join(e.pasta, destino), xml);
+        }
+        nsu = tag(resp, 'ultNSU') || nsu;
+        atualizar(id, { ultNSU: nsu });
+        acabou = stat === '137' || nsu >= tag(resp, 'maxNSU');
+      }
+      return fim(`${completas} nota(s) completa(s), ${resumos} resumo(s) e ${eventos} evento(s)` + (acabou ? '' : ' — há mais, busque de novo'), acabou);
+    } catch (err) {
+      atualizar(id, { ultimaBusca: Date.now(), ultimoResultado: 'falhou: ' + err.message });
+      throw err;
+    } finally { emBusca.delete(id); }
+  }
+
+  /** busca automática: confere a cada 10 min quem já pode consultar de novo */
+  function agendar() {
+    setInterval(async () => {
+      let l = [];
+      try { l = ler(); } catch (e) { return; }
+      for (const e of l.filter(x => x.auto && x.temCert && Date.now() >= (x.proximaBusca || 0) && Date.now() - (x.ultimaBusca || 0) > 3600000))
+        await buscar(e.id).catch(err => console.error('  busca de notas falhou:', e.nome, err.message));
+    }, 10 * 60000).unref();
+  }
+
+  return { listar: ler, remover, salvar, receber, apurar, guardarCertificado, tirarCertificado, buscar, agendar, lerXml, abrirZip, envelope };
+};

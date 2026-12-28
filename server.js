@@ -661,6 +661,9 @@ function conversaDe(id) {
   return c;
 }
 
+const EMPRESAS = require('./empresas')(ROOT);
+EMPRESAS.agendar();
+
 /* ---- conversa com um departamento inteiro (id "setor-fiscal") ---- */
 const SETORES = {
   fiscal: 'Fiscal & Tributário', pessoal: 'Departamento Pessoal', societario: 'Societário & Jurídico',
@@ -678,6 +681,8 @@ function projetos() {
   for (const c of itens)
     if (c.pasta && !jaTem.has(path.resolve(c.pasta).toLowerCase()))
       lista[c.id] = { nome: c.nome + (c.sub ? ' — ' + c.sub : ''), pasta: c.pasta };
+  // cada empresa cadastrada é um projeto
+  try { for (const e of EMPRESAS.listar()) lista['emp-' + e.id] = { nome: e.nome, pasta: e.pasta }; } catch (e) { /* cadastro com erro */ }
   return lista;
 }
 
@@ -1031,6 +1036,34 @@ const servidor = http.createServer(async (req, res) => {
         json(res, 200, { ok: true });
       } catch (e) { json(res, 400, { ok: false, motivo: e.message }); }
     });
+    return;
+  }
+
+  /* ---- empresas: XML, apuração, certificado e busca de notas ---- */
+  const me = rota.match(/^\/api\/empresas(?:\/(\d{14})\/(xml|apuracao|certificado|buscar|tirar))?$/);
+  if (me) {
+    const [, cnpj, acao] = me;
+    const responder = async fn => {
+      try { json(res, 200, Object.assign({ ok: true }, await fn())); }
+      catch (e) { json(res, 200, { ok: false, motivo: e.message }); }
+    };
+    if (req.method === 'GET' && !cnpj) return responder(() => ({ empresas: EMPRESAS.listar() }));
+    if (req.method === 'GET' && acao === 'apuracao') return responder(() => ({ apuracao: EMPRESAS.apurar(cnpj, /^\d{4}-\d{2}$/.test(url.searchParams.get('mes') || '') ? url.searchParams.get('mes') : '') }));
+    // certificado e senha só entram pelo próprio computador, nunca pela rede
+    if (acao === 'certificado' && !/^(::1|::ffff:127\.|127\.)/.test(req.socket.remoteAddress || ''))
+      return json(res, 403, { ok: false, motivo: 'cadastre o certificado no computador do escritório' });
+    if (req.method === 'POST' && acao === 'tirar') return responder(() => EMPRESAS.remover(cnpj));
+    if (req.method === 'DELETE' && acao === 'certificado') return responder(() => EMPRESAS.tirarCertificado(cnpj));
+    if (req.method === 'POST' && acao === 'buscar') return responder(async () => ({ busca: await EMPRESAS.buscar(cnpj) }));
+    let bruto = '';
+    req.on('data', d => { bruto += d; if (bruto.length > 45e6) req.destroy(); });
+    req.on('end', () => responder(() => {
+      const b = JSON.parse(bruto || '{}');
+      if (req.method === 'POST' && !cnpj) return { empresa: EMPRESAS.salvar(b) };
+      if (req.method === 'POST' && acao === 'xml') return { resultado: EMPRESAS.receber(cnpj, String(b.nome || ''), b.dados) };
+      if (req.method === 'PUT' && acao === 'certificado') return EMPRESAS.guardarCertificado(cnpj, b.dados, String(b.senha || ''));
+      throw new Error('rota não existe');
+    }));
     return;
   }
 

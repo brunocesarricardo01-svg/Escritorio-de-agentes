@@ -71,6 +71,7 @@
       <button class="tab" data-tab="contratar">Contratar</button>
       <button class="tab" data-tab="salas">Salas</button>
       <button class="tab" data-tab="hub">Hub</button>
+      <button class="tab" data-tab="empresas">Empresas</button>
     </nav>
 
     <!-- EQUIPE -->
@@ -120,6 +121,13 @@
         <button class="btn wide danger" id="btn-reset">↺ Restaurar padrão</button>
         <input type="file" id="file-import" accept="application/json" hidden>
       </div>
+    </section>
+
+    <!-- ROTINA FISCAL POR EMPRESA -->
+    <section class="tabpane" id="pane-empresas">
+      <div class="panehead"><h2>Empresas</h2></div>
+      <p class="hint">XML, apuração e busca de notas de cada empresa.</p>
+      <div id="emp-lista"></div>
     </section>
 
     <!-- CONEXÕES COM AS EMPRESAS -->
@@ -222,5 +230,6 @@
 <script src="js/avisos.js"></script>
 <script src="js/app.js"></script>
 <script src="js/hub.js"></script>
+<script src="js/empresas.js"></script>
 </body>
 </html>
