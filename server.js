@@ -661,12 +661,12 @@ function conversaDe(id) {
   return c;
 }
 
-const EMPRESAS = require('./empresas')(ROOT);
+const EMPRESAS = require('./empresas')(ROOT, CLAUDE_BIN);
 EMPRESAS.agendar();
 
 /* ---- conversa com um departamento inteiro (id "setor-fiscal") ---- */
 const SETORES = {
-  fiscal: 'Fiscal & Tributário', pessoal: 'Departamento Pessoal', societario: 'Societário & Jurídico',
+  fiscal: 'Tributos & Apuração', pessoal: 'Departamento Pessoal', societario: 'Societário & Jurídico',
   contabil: 'Contábil & Fechamento', planejamento: 'Planejamento', relacionamento: 'Relacionamento'
 };
 
@@ -1035,6 +1035,16 @@ const servidor = http.createServer(async (req, res) => {
         fs.writeFileSync(CONFIG_ARQ, JSON.stringify(c, null, 2));
         json(res, 200, { ok: true });
       } catch (e) { json(res, 400, { ok: false, motivo: e.message }); }
+    });
+    return;
+  }
+
+  if (rota === '/api/empresas/cartao' && req.method === 'POST') {
+    let bruto = '';
+    req.on('data', d => { bruto += d; if (bruto.length > 12e6) req.destroy(); });
+    req.on('end', async () => {
+      try { json(res, 200, { ok: true, cartao: await EMPRESAS.lerCartao(JSON.parse(bruto).dados) }); }
+      catch (e) { json(res, 200, { ok: false, motivo: e.message }); }
     });
     return;
   }

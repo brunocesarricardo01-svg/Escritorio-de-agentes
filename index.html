@@ -49,9 +49,7 @@
   <main id="stage">
     <canvas id="scene"></canvas>
 
-    <div id="hud-left">
-      <div class="roomlegend" id="roomlegend"></div>
-    </div>
+    <div id="deptpills" class="deptpills"></div>
 
     <div id="zoombox">
       <button id="z-in"  class="zbtn">+</button>
@@ -67,11 +65,11 @@
   <!-- ================= PAINEL ================= -->
   <aside id="panel">
     <nav class="tabs">
-      <button class="tab active" data-tab="equipe">Equipe</button>
-      <button class="tab" data-tab="contratar">Contratar</button>
-      <button class="tab" data-tab="salas">Salas</button>
-      <button class="tab" data-tab="hub">Hub</button>
-      <button class="tab" data-tab="empresas">Empresas</button>
+      <button class="tab active" data-tab="equipe"><i>👥</i>Equipe</button>
+      <button class="tab" data-tab="contratar"><i>➕</i>Contratar</button>
+      <button class="tab" data-tab="salas"><i>🏢</i>Salas</button>
+      <button class="tab" data-tab="hub"><i>🔗</i>Hub</button>
+      <button class="tab" data-tab="empresas"><i>🧮</i>Empresas</button>
     </nav>
 
     <!-- EQUIPE -->
@@ -82,9 +80,13 @@
       </div>
       <div class="filterbar">
         <input id="team-search" type="search" placeholder="buscar funcionário…">
-        <select id="team-dept"><option value="">todos os setores</option></select>
         <button class="mini" id="btn-allwork" title="Todos ao trabalho">▶ todos</button>
         <button class="mini" id="btn-allrest" title="Todos ao descanso">⏸ pausa</button>
+      </div>
+      <div class="filterbar">
+        <button class="chip active" data-time="">todos</button>
+        <button class="chip" data-time="trabalhando">trabalhando</button>
+        <button class="chip" data-time="descanso">em pausa</button>
       </div>
       <div id="team-list" class="list"></div>
     </section>
@@ -98,7 +100,7 @@
       <div class="filterbar">
         <button class="chip active" data-cat="todos">todos</button>
         <button class="chip" data-cat="detectado">com sistema</button>
-        <button class="chip" data-cat="sugerido">sugestões do gerente</button>
+        <button class="chip" data-cat="vaga">vagas abertas</button>
       </div>
       <div id="hire-list" class="list"></div>
     </section>

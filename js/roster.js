@@ -13,7 +13,7 @@ const ROSTER = (() => {
      placas/piso em world.js), e cada depto tem sua própria chance de
      blazer — Societário/Planejamento mais de terno, o resto mais variado. */
   const DEPT_ACCENT = {
-    fiscal: '#2b2d31', planejamento: '#1f6f63', societario: '#6b4a30',
+    fiscal: '#9b1c31', planejamento: '#1f6f63', societario: '#6b4a30',
     pessoal: '#b8620a', contabil: '#2b2d31', relacionamento: '#1f5fd0',
     diretoria: '#17181c'
   };
@@ -328,6 +328,28 @@ const ROSTER = (() => {
       why: 'Prazo perdido é o jeito mais bobo de gerar multa.',
       entrega: 'Calendário fiscal completo + arquivo de agenda importável + régua de lembrete D-7/D-3/D-1/D-0.' },
 
+    /* ---------- VAGAS ABERTAS ---------- */
+    { key: 'auditoria-xml-fiscal', name: 'Bianca', role: 'Auditoria de XML — NCM, ST e monofásico', emoji: '🔬', cat: 'vaga', dept: 'fiscal', sistema: 'lunaro',
+      desc: 'Confere item a item os XML de venda e compra: NCM, CFOP, CST/CSOSN, substituição tributária e monofásico.',
+      why: 'É onde aparece imposto pago a mais ou a menos antes de gerar a guia.',
+      entrega: 'Lista de itens com classificação suspeita + efeito estimado no imposto + correção sugerida no cadastro.' },
+    { key: 'certidoes-regularidade', name: 'Heitor', role: 'Certidões e regularidade (CND, e-CAC, DTE)', emoji: '🛂', cat: 'vaga', dept: 'fiscal', sistema: 'lunaro',
+      desc: 'Acompanha certidões, caixa postal eletrônica, pendências no e-CAC e validade de certificados e procurações.',
+      why: 'Pendência vista cedo se resolve sem multa e sem travar contrato ou crédito do cliente.',
+      entrega: 'Mapa de regularidade por empresa + pendências com prazo + ordem de providências.' },
+    { key: 'diagnostico-empresa', name: 'Helena', role: 'Diagnóstico geral da empresa', emoji: '🧭', cat: 'vaga', dept: 'planejamento', sistema: 'lunaro',
+      desc: 'Cruza fiscal, contábil, folha e caixa para mostrar a saúde da empresa como um todo.',
+      why: 'É o olhar de gestão: junta o que cada setor vê separado.',
+      entrega: 'Diagnóstico de uma página com riscos, oportunidades e plano de ação em 90 dias.' },
+    { key: 'precificacao-margem', name: 'Murilo', role: 'Precificação e margem', emoji: '🏷️', cat: 'vaga', dept: 'planejamento', sistema: 'lunaro',
+      desc: 'Forma o preço de venda considerando custo, imposto do regime, despesa e margem desejada.',
+      why: 'Preço sem o imposto certo corrói o lucro sem o dono perceber.',
+      entrega: 'Planilha de preço por produto ou serviço + margem de contribuição + ponto de equilíbrio.' },
+    { key: 'orcamento-indicadores', name: 'Lorena', role: 'Orçamento e indicadores de gestão', emoji: '🎯', cat: 'vaga', dept: 'planejamento', sistema: 'lunaro',
+      desc: 'Monta o orçamento anual, acompanha o realizado e os indicadores do negócio.',
+      why: 'Sem meta e comparação, o relatório mensal vira só histórico.',
+      entrega: 'Orçamento de 12 meses + realizado x previsto + indicadores com explicação dos desvios.' },
+
   ];
 
   /* ===========================================================
@@ -338,7 +360,7 @@ const ROSTER = (() => {
   function defaults() {
     const base = BOSSES.map(b => Object.assign({}, b, { look: Object.assign({}, b.look) }));
     // o HQ nasce com o time inteiro em serviço
-    for (const c of CATALOG) if (c.key !== 'exemplo') base.push(fromCatalog(c));
+    for (const c of CATALOG) if (c.key !== 'exemplo' && c.cat !== 'vaga') base.push(fromCatalog(c));
     return base;
   }
 

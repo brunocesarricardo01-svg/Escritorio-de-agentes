@@ -36,9 +36,11 @@ function computeBounds() {
 let BOUNDS = computeBounds();
 
 function fit() {
-  const z = Math.min(cw / BOUNDS.w, ch / BOUNDS.h) * 0.95;
+  // sobra em cima o espaço da faixa dos setores
+  const topo = (document.getElementById('deptpills').offsetHeight || 0) + 10;
+  const z = Math.min(cw / BOUNDS.w, (ch - topo) / BOUNDS.h) * 0.95;
   cam.tz = cam.z = Math.max(0.2, Math.min(1.6, z));
-  cam.x = -BOUNDS.cx; cam.y = -BOUNDS.cy;
+  cam.x = -BOUNDS.cx; cam.y = -BOUNDS.cy + topo / 2 / cam.z;
 }
 
 function focusTile(x, y, zoom) {
@@ -645,56 +647,90 @@ function hover(e) {
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-/** o combo de setor é montado uma vez só, com todas as salas dos dois
-    andares — assim dá para filtrar a Equipe por setor sem trocar de andar. */
-let teamDeptBuilt = false;
-function buildTeamDeptSelect() {
-  if (teamDeptBuilt) return;
-  teamDeptBuilt = true;
-  const sel = $('#team-dept');
-  const grupos = [
-    { label: 'Térreo', depts: ['diretoria', ...WORLD.TERREO_DEPTS] }
-  ];
-  for (const g of grupos) {
-    const og = document.createElement('optgroup');
-    og.label = g.label;
-    for (const id of g.depts) {
-      const r = salaDoDept(id);
-      const op = document.createElement('option');
-      op.value = id; op.textContent = r ? r.name : id;
-      og.appendChild(op);
-    }
-    sel.appendChild(og);
-  }
-  sel.addEventListener('change', renderTeam);
+/** ordem dos setores na faixa e na lista: Tributos na frente, é o carro-chefe */
+const ORDEM_SETORES = ['diretoria', 'fiscal', 'planejamento', 'contabil', 'pessoal', 'societario', 'relacionamento'];
+const doSetor = d => ROSTER.all().filter(a => d === 'diretoria' ? a.boss : (a.dept === d && !a.boss));
+let filtroTime = '';
+
+/** abre o agente já na conversa */
+async function falarCom(a) {
+  await abrirMonitor(a);
+  if (!$('#mon-chat').disabled) $('#mon-chat').click();
 }
 
 function renderTeam() {
-  buildTeamDeptSelect();
   const q = ($('#team-search').value || '').toLowerCase().trim();
-  const dept = $('#team-dept').value;
   const box = $('#team-list');
-  const list = ROSTER.all().filter(a =>
-    (!q || a.name.toLowerCase().includes(q) || a.role.toLowerCase().includes(q)) &&
-    (!dept || a.dept === dept || (dept === 'diretoria' && a.boss)));
-  $('#team-count').textContent = list.length;
+  const rola = $('#pane-equipe').scrollTop;
   box.innerHTML = '';
+  let total = 0;
+  for (const dept of ORDEM_SETORES) {
+    const list = doSetor(dept).filter(a =>
+      (!q || a.name.toLowerCase().includes(q) || a.role.toLowerCase().includes(q)) &&
+      (!filtroTime || a.status === filtroTime));
+    const r = salaDoDept(dept);
+    if (!r || !list.length) continue;
+    total += list.length;
+    const h = document.createElement('div');
+    h.className = 'grupo' + (dept === 'fiscal' ? ' destaque' : '');
+    h.innerHTML = `<span class="cor" style="background:${r.accent}"></span><b>${esc(r.short)}</b><em>${list.length}</em>` +
+      (dept === 'diretoria' ? '' : '<button class="mini">💬 falar com o setor</button>');
+    const bs = h.querySelector('button');
+    if (bs) bs.addEventListener('click', () => abrirSetor(dept));
+    box.appendChild(h);
+    for (const a of list) {
+      const ac = actors.get(a.id);
+      const el = document.createElement('div');
+      el.className = 'card s-' + a.status;
+      el.innerHTML = `
+        <canvas class="av"></canvas>
+        <div class="info">
+          <div class="nm">${esc(a.name)}${a.boss ? ' ⚡' : ''}</div>
+          <div class="rl">${a.emoji || ''} ${esc(a.role)}</div>
+          <div class="ac"><i class="ponto ${a.status}"></i>${esc(ac ? ac.act : SHORT_ACT[a.status])}</div>
+        </div>
+        ${a.boss ? '' : `<button class="falar" title="Conversar com ${esc(a.name)}">💬</button>`}`;
+      AVATAR.portrait(el.querySelector('.av'), a.look);
+      el.addEventListener('click', () => openAgent(a.id));
+      const f = el.querySelector('.falar');
+      if (f) f.addEventListener('click', ev => { ev.stopPropagation(); falarCom(a); });
+      box.appendChild(el);
+    }
+  }
+  $('#team-count').textContent = total;
+  $('#pane-equipe').scrollTop = rola;
+}
 
-  for (const a of list) {
-    const ac = actors.get(a.id);
+/* ---------- faixa dos setores, no alto do escritório ---------- */
+let faixaDe = '';
+function renderFaixa() {
+  const agora = ORDEM_SETORES.map(d => d + ':' + doSetor(d).map(a => a.id).join(',')).join('|');
+  if (agora === faixaDe) return;   // só redesenha quando a equipe muda
+  if (!faixaDe) requestAnimationFrame(fit);   // enquadra já contando a altura da faixa
+  faixaDe = agora;
+  const box = $('#deptpills');
+  box.innerHTML = '';
+  for (const dept of ORDEM_SETORES) {
+    const time = doSetor(dept), r = salaDoDept(dept);
+    if (!r || !time.length) continue;
     const el = document.createElement('div');
-    el.className = 'card s-' + a.status;
-    el.innerHTML = `
-      <canvas class="av"></canvas>
-      <div class="info">
-        <div class="nm">${esc(a.name)}</div>
-        <div class="rl">${a.emoji || ''} ${esc(a.role)}</div>
-        <div class="ac">${esc(ac ? ac.act : '')}</div>
-      </div>
-      <div class="side"><span class="pill ${a.status}">${SHORT_ACT[a.status]}</span></div>
-      ${a.boss ? '<span class="boss">⚡</span>' : ''}`;
-    AVATAR.portrait(el.querySelector('.av'), a.look);
-    el.addEventListener('click', () => openAgent(a.id));
+    el.className = 'dp' + (dept === 'fiscal' ? ' destaque' : '');
+    el.style.setProperty('--cor', r.accent);
+    const fala = dept !== 'diretoria';
+    el.innerHTML = `<button class="dp-nome" ${fala ? 'title="Conversar com o setor"' : ''}>${esc(r.short)}${fala ? ' <small>' + time.length + ' · 💬</small>' : ''}</button>
+      <div class="dp-gente"></div>${dept === 'fiscal' ? '<button class="dp-acao">🧮 Apurar empresa</button>' : ''}`;
+    if (fala) el.querySelector('.dp-nome').addEventListener('click', () => abrirSetor(dept));
+    for (const a of time.slice(0, dept === 'fiscal' ? 4 : 2)) {
+      const b = document.createElement('button');
+      b.className = 'dp-av';
+      b.title = a.name + ' — ' + a.role;
+      b.innerHTML = '<canvas class="av"></canvas>';
+      AVATAR.portrait(b.firstChild, a.look);
+      b.addEventListener('click', () => a.boss ? openAgent(a.id) : falarCom(a));
+      el.querySelector('.dp-gente').appendChild(b);
+    }
+    const ap = el.querySelector('.dp-acao');
+    if (ap) ap.addEventListener('click', () => $('.tab[data-tab="empresas"]').click());
     box.appendChild(el);
   }
 }
@@ -707,7 +743,7 @@ function hireCard(c) {
     <div class="top">
       <div class="emo">${c.emoji}</div>
       <div class="nm">${esc(c.name)} <span style="color:var(--txt-dim);font-weight:600">· ${esc(c.role)}</span></div>
-      <span class="tag ${c.cat}">${c.cat === 'detectado' ? 'na máquina' : 'sugestão'}</span>
+      <span class="tag ${c.cat}">${{ detectado: 'na máquina', vaga: 'vaga aberta' }[c.cat] || 'da casa'}</span>
     </div>
     <p class="desc">${esc(c.desc)}</p>
     <p class="why"><b>Por que vale:</b> ${esc(c.why)}</p>
@@ -741,7 +777,7 @@ function renderHire() {
     if (!porDept.has(d)) porDept.set(d, []);
     porDept.get(d).push(c);
   }
-  const ordem = ['diretoria', ...WORLD.TERREO_DEPTS];
+  const ordem = ORDEM_SETORES;
   for (const dept of ordem) {
     const grupo = porDept.get(dept);
     if (!grupo || !grupo.length) continue;
@@ -804,16 +840,7 @@ function renderStats() {
   $('#st-work').textContent = ROSTER.count('trabalhando') + ROSTER.count('reuniao');
   $('#st-idle').textContent = ROSTER.count('descanso');
   $('#st-off').textContent  = ROSTER.count('offline');
-  const leg = $('#roomlegend');
-  leg.innerHTML = ['diretoria', ...WORLD.DEPT_IDS, 'lounge', 'reuniao'].map(id => {
-    const r = WORLD.ROOMS[id];
-    if (!r) return '';   // diretoria só existe no Térreo
-    const n = Array.from(actors.values()).filter(ac =>
-      !ac.hidden && andarDoAgente(ac.a) === ANDAR_ATUAL &&
-      WORLD.roomAt(Math.round(ac.x), Math.round(ac.y)) === id).length;
-    const fala = WORLD.DEPT_IDS.includes(id);   // departamento: clicar abre a conversa
-    return `<div class="rl"${fala ? ` data-setor="${id}" title="Conversar com o setor"` : ''}><span class="dot" style="background:${r.accent};color:${r.accent}"></span>${esc(r.short)} · ${n}${fala ? ' 💬' : ''}</div>`;
-  }).join('');
+  renderFaixa();
 }
 
 function renderAll() { renderTeam(); renderHire(); renderRooms(); renderStats(); }
@@ -1194,7 +1221,7 @@ function buildReport() {
     return `<li><b>${esc(a.name)}</b> — ${esc(a.role)}<br><span style="color:var(--txt-dim);font-size:12px">${esc(ac ? ac.act : '')}</span></li>`;
   };
 
-  const naoContratados = ROSTER.CATALOG.filter(c => c.cat === 'sugerido' && !ROSTER.isHired(c.key)).slice(0, 3);
+  const naoContratados = ROSTER.CATALOG.filter(c => c.cat === 'vaga' && !ROSTER.isHired(c.key)).slice(0, 3);
 
   const fala = `Relatório das ${hora}. Temos ${work.length + meet.length} em serviço, ` +
     `${rest.length} no lounge e ${off.length} fora do expediente. ` +
@@ -1349,10 +1376,6 @@ function setorNoClique(e) {
   const sala = WORLD.roomAt(Math.round(t.x), Math.round(t.y));
   return WORLD.DEPT_IDS.includes(sala) ? sala : null;
 }
-$('#roomlegend').addEventListener('click', e => {
-  const b = e.target.closest('[data-setor]');
-  if (b) abrirSetor(b.dataset.setor);
-});
 
 async function abrirMonitor(agente) {
   if (!agente) return;
@@ -1688,8 +1711,15 @@ $$('.tab').forEach(b => b.addEventListener('click', () => {
   $('#pane-' + b.dataset.tab).classList.add('active');
 }));
 
-$$('.chip').forEach(b => b.addEventListener('click', () => {
-  $$('.chip').forEach(x => x.classList.remove('active'));
+$$('.chip[data-time]').forEach(b => b.addEventListener('click', () => {
+  $$('.chip[data-time]').forEach(x => x.classList.remove('active'));
+  b.classList.add('active');
+  filtroTime = b.dataset.time;
+  renderTeam();
+}));
+
+$$('.chip[data-cat]').forEach(b => b.addEventListener('click', () => {
+  $$('.chip[data-cat]').forEach(x => x.classList.remove('active'));
   b.classList.add('active');
   hireCat = b.dataset.cat;
   renderHire();

@@ -522,9 +522,9 @@ const WORLD = (() => {
       desc: 'Sua sala. Piso de madeira, troféu, quadro de ideias e duas estações premium.'
     },
     fiscal: {
-      id: 'fiscal', name: 'FISCAL & TRIBUTÁRIO', short: 'Fiscal', icon: '🧾',
+      id: 'fiscal', name: 'TRIBUTOS & APURAÇÃO', short: 'Tributos', icon: '🧮',
       bx: 33, by: 0, bw: 30, bh: 19, x1: 34, y1: 1, x2: 61, y2: 17,
-      accent: '#2b2d31', floorA: FLOOR_FISCAL[0], floorB: FLOOR_FISCAL[1],
+      accent: '#9b1c31', floorA: FLOOR_FISCAL[0], floorB: FLOOR_FISCAL[1],
       desc: 'Apuração de impostos, SPED e conferência de guias — o motor fiscal da GFI.'
     },
     planejamento: {

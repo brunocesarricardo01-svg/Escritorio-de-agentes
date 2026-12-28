@@ -47,6 +47,9 @@
   function cadastro(e) {
     e = e || {};
     abrirModal(`<h2>${e.id ? 'Editar empresa' : 'Nova empresa'}</h2>
+      ${e.id ? '' : `<label class="emp-solta" id="em-cartao">📄 Suba o cartão CNPJ (PDF ou foto) e eu preencho
+        <input type="file" id="em-cartaoarq" accept=".pdf,.png,.jpg,.jpeg" hidden></label>
+        <p class="hint" id="em-cartaores"></p>`}
       ${campo('em-nome', 'Nome', e.nome, 'Razão social ou apelido')}
       ${campo('em-cnpj', 'CNPJ', e.cnpj, '14 números')}
       ${campo('em-uf', 'UF', e.uf || 'SP', 'SP')}
@@ -54,16 +57,49 @@
       ${opcoes('em-anexo', 'Anexo do Simples', e.anexo || 'I', [['I', 'I — Comércio'], ['II', 'II — Indústria'], ['III', 'III — Serviços']])}
       ${campo('em-rbt12', 'Receita dos últimos 12 meses (R$)', e.rbt12 || '', 'ex.: 600000', 'number')}
       ${campo('em-pasta', 'Pasta do projeto', e.pasta, 'vazio: crio em Documentos\\Empresas GFI')}
+      ${e.id || !local ? '' : `<div class="frow"><label>Certificado A1 (opcional, para baixar as notas)</label><input type="file" id="em-pfx" accept=".pfx,.p12"></div>
+        ${campo('em-senha', 'Senha do certificado', '', '', 'password')}`}
       <p class="hint" id="em-erro" style="color:var(--warn)"></p>
       <button class="btn primary wide" id="em-ok">Salvar</button>`);
     if (e.id) $('#em-cnpj').disabled = true;
+
+    async function subirCartao(f) {
+      const aviso = t => { if ($('#em-cartaores')) $('#em-cartaores').textContent = t; };
+      if (!f) return;
+      if (f.size > 8e6) return aviso('Arquivo maior que 8 MB.');
+      aviso('Lendo o cartão… pode levar até um minuto.');
+      let x;
+      try {
+        x = await (await fetch('/api/empresas/cartao', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ dados: await lerArquivo(f) }) })).json();
+      } catch (err) { x = { ok: false, motivo: 'o escritório não respondeu' }; }
+      if (!x.ok) return aviso(x.motivo);
+      const c = x.cartao;
+      for (const k of ['nome', 'cnpj', 'uf', 'anexo']) if (c[k] && $('#em-' + k)) $('#em-' + k).value = c[k];
+      aviso((c.cnpjConfere ? '✅ Preenchido.' : '⚠️ O CNPJ lido não confere, corrija antes de salvar.') +
+        (c.cnae ? ` CNAE ${c.cnae} — ${c.atividade}.` : '') +
+        ' O cartão não informa o regime nem a receita: confira o anexo e complete.');
+    }
+    if ($('#em-cartao')) {
+      $('#em-cartaoarq').addEventListener('change', ev => subirCartao(ev.target.files[0]));
+      $('#em-cartao').addEventListener('dragover', ev => ev.preventDefault());
+      $('#em-cartao').addEventListener('drop', ev => { ev.preventDefault(); subirCartao(ev.dataTransfer.files[0]); });
+    }
     $('#em-ok').addEventListener('click', async () => {
       const v = i => $('#em-' + i).value.trim();
+      const pfx = $('#em-pfx') && $('#em-pfx').files[0];
+      const senha = pfx ? $('#em-senha').value : '';
       const r = await api('', 'POST', { nome: v('nome'), cnpj: v('cnpj'), uf: v('uf'), regime: v('regime'),
         anexo: v('anexo'), rbt12: v('rbt12'), pasta: v('pasta'), auto: e.auto });
       if (!r.ok) { $('#em-erro').textContent = r.motivo; return; }
+      let falhaCert = '';
+      if (pfx) {
+        const x = await api(`/${r.empresa.id}/certificado`, 'PUT', { dados: await lerArquivo(pfx), senha });
+        if (!x.ok) falhaCert = x.motivo;
+      }
       await carregar();
-      rotina(r.empresa.id);
+      await rotina(r.empresa.id);
+      if (falhaCert && $('#em-erro')) $('#em-erro').textContent = 'Empresa salva, mas o certificado não entrou: ' + falhaCert;
     });
   }
 
@@ -77,7 +113,7 @@
     abrirModal(`<h2>${esc(e.nome)}</h2>
       <p class="hint">Pasta: ${esc(e.pasta)}</p>
 
-      <h4>1. Colocar XMLs (vendas e compras)</h4>
+      <h4>1. Colocar XMLs (notas e cupons, de venda e compra)</h4>
       <label class="emp-solta" id="em-solta">Arraste os XML ou um ZIP aqui, ou clique para escolher
         <input type="file" id="em-xml" accept=".xml,.zip" multiple hidden></label>
       <p class="hint" id="em-xmlres"></p>
@@ -91,7 +127,7 @@
         ${linha('Vendas com ICMS-ST', reais(r.receitaComSt))}${linha('Possível monofásico', reais(r.receitaMonofasica))}
         ${r.das ? linha(`DAS estimado (${r.das.aliquotaEfetiva}%)`, reais(r.das.valor)) : ''}
         ${r.avisos.map(x => `<p class="hint">⚠️ ${esc(x)}</p>`).join('')}
-        <button class="btn primary wide" id="em-analisar">💬 Ver possibilidades fiscais com o setor Fiscal</button>`
+        <button class="btn primary wide" id="em-analisar">💬 Ver possibilidades fiscais com o setor de Tributos</button>`
         : '<p class="hint">Nenhuma nota ainda.</p>'}
 
       <h4>3. Buscar notas de compra na Sefaz</h4>

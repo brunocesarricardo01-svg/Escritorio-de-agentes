@@ -487,3 +487,35 @@ button{font-family:inherit;color:inherit}
 .emp-solta{display:block;border:2px dashed var(--line);border-radius:10px;padding:22px;text-align:center;cursor:pointer;color:var(--txt-dim);font-size:13px}
 .emp-solta:hover{border-color:#17181c}
 #modal-body h4{margin:16px 0 8px}
+
+/* ---------- abas com ícone ---------- */
+#panel .tabs .tab{min-width:0;padding:9px 1px 8px;font-size:10px;letter-spacing:.2px;display:flex;flex-direction:column;align-items:center;gap:3px}
+#panel .tabs .tab i{font-style:normal;font-size:16px;line-height:1}
+/* ---------- faixa dos setores ---------- */
+.deptpills{position:absolute;left:50%;top:10px;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:2px;width:max-content;max-width:calc(100% - 20px);background:rgba(255,255,255,.93);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:6px}
+.dp{display:flex;flex-direction:column;align-items:center;gap:3px;padding:2px 7px;border-radius:10px}
+.dp + .dp{border-left:1px solid var(--line)}
+.dp.destaque{background:rgba(155,28,49,.07);border:1.5px solid var(--cor)}
+.dp button{font-family:inherit;border:none;background:none;cursor:pointer;color:var(--txt)}
+.dp .dp-nome{font-weight:700;font-size:11.5px;padding:0;white-space:nowrap}
+.dp.destaque .dp-nome{color:var(--cor);text-transform:uppercase;letter-spacing:.6px}
+.dp .dp-nome small{font-weight:600;color:var(--txt-dim);font-size:10px}
+.dp-gente{display:flex;gap:4px}
+.dp .dp-av{padding:0;border-bottom:3px solid var(--cor);border-radius:8px}
+.dp .dp-av:hover{background:#eceef1}
+.dp-av .av{display:block;width:32px;height:42px}
+.dp .dp-acao{font-size:10.5px;font-weight:700;background:var(--cor);color:#fff;border-radius:7px;padding:3px 9px}
+/* ---------- equipe por setor ---------- */
+.grupo{display:flex;align-items:center;gap:7px;margin-top:8px;font-size:11.5px;text-transform:uppercase;letter-spacing:.8px;color:var(--txt-dim)}
+.grupo .cor{width:9px;height:9px;border-radius:3px}
+.grupo em{font-style:normal;margin-left:auto}
+.grupo .mini{text-transform:none;letter-spacing:0;padding:4px 8px;font-size:11px}
+.grupo.destaque b{color:#9b1c31}
+#team-list .card{flex-shrink:0}
+#team-list .card::before{display:none}
+.card .falar{width:34px;height:34px;flex:0 0 34px;border-radius:50%;border:1px solid var(--line);background:var(--panel-2);cursor:pointer}
+.card .falar:hover{background:#17181c}
+.ponto{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--off);margin-right:5px}
+.ponto.trabalhando,.ponto.reuniao{background:var(--ok)}
+.ponto.descanso{background:var(--warn)}
+.tag.vaga{background:#9b1c31;color:#fff}
