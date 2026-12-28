@@ -30,7 +30,7 @@
     $('#emp-lista').innerHTML = lista.map(e => `
       <div class="hcard">
         <div class="top"><div class="emo">🏢</div><div class="nm">${esc(e.nome)}</div></div>
-        <p class="desc">CNPJ ${esc(e.cnpj)} · ${esc(e.regime)} · ${e.temCert ? '🔐 certificado ok' : 'sem certificado'}${e.auto ? ' · busca automática' : ''}</p>
+        <p class="desc">CNPJ ${esc(e.cnpj)} · ${esc(e.regime || 'regime a informar')} · ${e.temCert ? '🔐 certificado ok' : 'sem certificado'}${e.auto ? ' · busca automática' : ''}</p>
         <button class="btn primary wide" data-abrir="${esc(e.id)}">Abrir rotina fiscal</button>
       </div>`).join('') + '<button class="btn wide" id="emp-nova">＋ Nova empresa</button>';
   }
@@ -44,54 +44,104 @@
 
   function abrirModal(html) { $('#modal-body').innerHTML = html; $('#modal').classList.remove('hidden'); }
 
-  function cadastro(e) {
-    e = e || {};
-    abrirModal(`<h2>${e.id ? 'Editar empresa' : 'Nova empresa'}</h2>
-      ${e.id ? '' : `<label class="emp-solta" id="em-cartao">📄 Suba o cartão CNPJ (PDF ou foto) e eu preencho
-        <input type="file" id="em-cartaoarq" accept=".pdf,.png,.jpg,.jpeg" hidden></label>
-        <p class="hint" id="em-cartaores"></p>`}
-      ${campo('em-nome', 'Nome', e.nome, 'Razão social ou apelido')}
-      ${campo('em-cnpj', 'CNPJ', e.cnpj, '14 números')}
-      ${campo('em-uf', 'UF', e.uf || 'SP', 'SP')}
-      ${opcoes('em-regime', 'Regime', e.regime || 'simples', [['simples', 'Simples Nacional'], ['presumido', 'Lucro Presumido'], ['real', 'Lucro Real']])}
-      ${opcoes('em-anexo', 'Anexo do Simples', e.anexo || 'I', [['I', 'I — Comércio'], ['II', 'II — Indústria'], ['III', 'III — Serviços']])}
-      ${campo('em-rbt12', 'Receita dos últimos 12 meses (R$)', e.rbt12 || '', 'ex.: 600000', 'number')}
-      ${campo('em-pasta', 'Pasta do projeto', e.pasta, 'vazio: crio em Documentos\\Empresas GFI')}
-      ${e.id || !local ? '' : `<div class="frow"><label>Certificado A1 (opcional, para baixar as notas)</label><input type="file" id="em-pfx" accept=".pfx,.p12"></div>
-        ${campo('em-senha', 'Senha do certificado', '', '', 'password')}`}
-      <p class="hint" id="em-erro" style="color:var(--warn)"></p>
-      <button class="btn primary wide" id="em-ok">Salvar</button>`);
-    if (e.id) $('#em-cnpj').disabled = true;
+  const comMascara = c => String(c || '').replace(/\D/g, '').slice(0, 14)
+    .replace(/^(\d{2})(\d)/, '$1.$2').replace(/^(\d{2}\.\d{3})(\d)/, '$1.$2').replace(/\.(\d{3})(\d)/, '.$1/$2').replace(/(\d{4})(\d)/, '$1-$2');
 
-    async function subirCartao(f) {
-      const aviso = t => { if ($('#em-cartaores')) $('#em-cartaores').textContent = t; };
-      if (!f) return;
-      if (f.size > 8e6) return aviso('Arquivo maior que 8 MB.');
-      aviso('Lendo o cartão… pode levar até um minuto.');
+  function cadastro(e) {
+    const novo = !e;
+    e = e || {};
+    const regime = novo ? '' : e.regime;
+    const passo = (n, titulo, dica) => `<div class="cad-titulo"><i>${n}</i><b>${titulo}</b><small>${dica}</small></div>`;
+    const solta = (id, input, aceita, ico, titulo, dica) => `<label class="cad-solta" id="${id}"><span>${ico}</span>
+      <div><b id="${id}-t">${titulo}</b><small>${dica}</small></div><input type="file" id="${input}" accept="${aceita}" hidden></label>`;
+
+    abrirModal(`<div class="cad">
+      <h2>${novo ? 'Nova empresa' : 'Editar empresa'}</h2>
+      ${novo ? `<section>${passo(1, 'Cartão CNPJ', 'preenche os dados sozinho')}
+        ${solta('em-cartao', 'em-cartaoarq', '.pdf,.png,.jpg,.jpeg', '📄', 'Arraste o cartão CNPJ ou clique', 'PDF ou foto, até 8 MB')}
+        <p class="cad-status" id="em-cartaores"></p></section>` : ''}
+      <section>${passo(novo ? 2 : 1, 'Empresa', 'confira os dados')}
+        <div class="cad-grade">
+          <div class="inteiro">${campo('em-nome', 'Razão social', e.nome, 'como está no cartão')}</div>
+          ${campo('em-cnpj', 'CNPJ', comMascara(e.cnpj), '00.000.000/0000-00')}
+          ${campo('em-uf', 'UF', e.uf || 'SP', 'SP')}
+        </div></section>
+      <section>${passo(novo ? 3 : 2, 'Tributação', 'o cartão não informa')}
+        <div class="cad-opcoes" id="em-regimes">${[['simples', 'Simples Nacional'], ['presumido', 'Lucro Presumido'], ['real', 'Lucro Real'], ['', 'Ainda não sei']]
+          .map(([v, n]) => `<button type="button" data-v="${v}" class="${v === regime ? 'on' : ''}">${n}</button>`).join('')}</div>
+        <input type="hidden" id="em-regime" value="${esc(regime)}">
+        <div class="cad-grade ${regime === 'simples' ? '' : 'hidden'}" id="em-simples">
+          ${opcoes('em-anexo', 'Anexo do Simples', e.anexo || 'I', [['I', 'I — Comércio'], ['II', 'II — Indústria'], ['III', 'III — Serviços']])}
+          ${campo('em-rbt12', 'Receita dos últimos 12 meses (R$)', e.rbt12 || '', 'ex.: 600000', 'number')}
+        </div></section>
+      ${novo && local ? `<section>${passo(4, 'Certificado digital', 'opcional, para baixar as notas')}
+        ${solta('em-certsolta', 'em-pfx', '.pfx,.p12', '🔐', 'Arraste o certificado A1 ou clique', 'arquivo .pfx ou .p12')}
+        <div class="cad-senha">${campo('em-senha', 'Senha do certificado', '', 'digite a senha', 'password')}<button type="button" id="em-ver" title="Mostrar a senha">👁</button></div>
+        <p class="hint">Fica só neste computador, fora da pasta que os agentes leem; a senha é cifrada pelo Windows.</p></section>` : ''}
+      <details><summary>Escolher a pasta do projeto</summary>${campo('em-pasta', 'Pasta', e.pasta, 'vazio: crio em Documentos\\Empresas GFI')}</details>
+      <p class="cad-status erro" id="em-erro"></p>
+      <button class="btn primary wide" id="em-ok">${novo ? 'Criar empresa e pasta' : 'Salvar'}</button></div>`);
+
+    if (!novo) $('#em-cnpj').disabled = true;
+    $('#em-cnpj').addEventListener('input', ev => { ev.target.value = comMascara(ev.target.value); });
+    $('#em-regimes').addEventListener('click', ev => {
+      const b = ev.target.closest('button');
+      if (!b) return;
+      $('#em-regimes').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+      $('#em-regime').value = b.dataset.v;
+      $('#em-simples').classList.toggle('hidden', b.dataset.v !== 'simples');
+    });
+
+    /** liga clique e arraste num bloco de arquivo; devolve quem foi escolhido */
+    function areaDeArquivo(sel, inputSel, escolhido) {
+      let arquivo = null;
+      const usar = f => { if (!f) return; arquivo = f; $(sel + '-t').textContent = f.name; $(sel).classList.add('cheia'); if (escolhido) escolhido(f); };
+      if ($(sel)) {
+        $(inputSel).addEventListener('change', ev => usar(ev.target.files[0]));
+        $(sel).addEventListener('dragover', ev => { ev.preventDefault(); $(sel).classList.add('sobre'); });
+        $(sel).addEventListener('dragleave', () => $(sel).classList.remove('sobre'));
+        $(sel).addEventListener('drop', ev => { ev.preventDefault(); $(sel).classList.remove('sobre'); usar(ev.dataTransfer.files[0]); });
+      }
+      return () => arquivo;
+    }
+
+    areaDeArquivo('#em-cartao', '#em-cartaoarq', async f => {
+      const aviso = (t, tipo) => { const p = $('#em-cartaores'); if (p) { p.textContent = t; p.className = 'cad-status ' + (tipo || ''); } };
+      if (f.size > 8e6) return aviso('Arquivo maior que 8 MB.', 'erro');
+      aviso('Lendo o cartão… leva alguns segundos.', 'lendo');
       let x;
       try {
         x = await (await fetch('/api/empresas/cartao', { method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ dados: await lerArquivo(f) }) })).json();
       } catch (err) { x = { ok: false, motivo: 'o escritório não respondeu' }; }
-      if (!x.ok) return aviso(x.motivo);
+      if (!x.ok) return aviso(x.motivo, 'erro');
       const c = x.cartao;
-      for (const k of ['nome', 'cnpj', 'uf', 'anexo']) if (c[k] && $('#em-' + k)) $('#em-' + k).value = c[k];
-      aviso((c.cnpjConfere ? '✅ Preenchido.' : '⚠️ O CNPJ lido não confere, corrija antes de salvar.') +
-        (c.cnae ? ` CNAE ${c.cnae} — ${c.atividade}.` : '') +
-        ' O cartão não informa o regime nem a receita: confira o anexo e complete.');
-    }
-    if ($('#em-cartao')) {
-      $('#em-cartaoarq').addEventListener('change', ev => subirCartao(ev.target.files[0]));
-      $('#em-cartao').addEventListener('dragover', ev => ev.preventDefault());
-      $('#em-cartao').addEventListener('drop', ev => { ev.preventDefault(); subirCartao(ev.dataTransfer.files[0]); });
-    }
+      for (const k of ['nome', 'uf', 'anexo']) if (c[k] && $('#em-' + k)) $('#em-' + k).value = c[k];
+      if (c.cnpj) $('#em-cnpj').value = comMascara(c.cnpj);
+      aviso((c.cnpjConfere ? '✓ Dados preenchidos.' : 'O CNPJ lido não confere, corrija antes de salvar.') +
+        (c.cnae ? ` CNAE ${c.cnae} — ${c.atividade}.` : ''), c.cnpjConfere ? 'ok' : 'erro');
+    });
+    const certificado = areaDeArquivo('#em-certsolta', '#em-pfx');
+    if ($('#em-ver')) $('#em-ver').addEventListener('click', () => {
+      const s = $('#em-senha'); s.type = s.type === 'password' ? 'text' : 'password';
+    });
+
     $('#em-ok').addEventListener('click', async () => {
       const v = i => $('#em-' + i).value.trim();
-      const pfx = $('#em-pfx') && $('#em-pfx').files[0];
+      const pfx = certificado();
       const senha = pfx ? $('#em-senha').value : '';
-      const r = await api('', 'POST', { nome: v('nome'), cnpj: v('cnpj'), uf: v('uf'), regime: v('regime'),
+      if (pfx && !senha) { $('#em-erro').textContent = 'Digite a senha do certificado.'; return; }
+      // o nome do arquivo costuma trazer o CNPJ: evita trocar certificado de loja
+      const noNome = pfx && (/\d{14}/.exec(pfx.name) || [])[0];
+      if (noNome && noNome !== v('cnpj').replace(/\D/g, '')) {
+        $('#em-erro').textContent = 'O certificado escolhido é do CNPJ ' + comMascara(noNome) + ', diferente do cadastro.';
+        return;
+      }
+      const botao = $('#em-ok');
+      botao.disabled = true;
+      const r = await api('', 'POST', { nome: v('nome'), cnpj: v('cnpj'), uf: v('uf'), regime: $('#em-regime').value,
         anexo: v('anexo'), rbt12: v('rbt12'), pasta: v('pasta'), auto: e.auto });
-      if (!r.ok) { $('#em-erro').textContent = r.motivo; return; }
+      if (!r.ok) { botao.disabled = false; $('#em-erro').textContent = r.motivo; return; }
       let falhaCert = '';
       if (pfx) {
         const x = await api(`/${r.empresa.id}/certificado`, 'PUT', { dados: await lerArquivo(pfx), senha });

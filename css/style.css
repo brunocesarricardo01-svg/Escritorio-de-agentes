@@ -519,3 +519,35 @@ button{font-family:inherit;color:inherit}
 .ponto.trabalhando,.ponto.reuniao{background:var(--ok)}
 .ponto.descanso{background:var(--warn)}
 .tag.vaga{background:#9b1c31;color:#fff}
+
+/* ---------- cadastro de empresa ---------- */
+.modal-card:has(.cad){width:min(680px,94vw)}
+.cad h2{margin:0 0 12px}
+.cad section{border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px;background:#fff}
+.cad-titulo{display:flex;align-items:center;gap:9px;margin-bottom:10px}
+.cad-titulo i{width:22px;height:22px;border-radius:50%;background:#9b1c31;color:#fff;font:700 12px var(--f-ui);display:flex;align-items:center;justify-content:center}
+.cad-titulo small{margin-left:auto;color:var(--txt-dim);font-size:12px}
+.cad-grade{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.cad-grade.hidden{display:none}
+.cad-grade .inteiro{grid-column:1/-1}
+.cad input,.cad select{width:100%}
+.cad-solta{display:flex;align-items:center;gap:12px;border:2px dashed #cfd2d8;border-radius:12px;padding:14px;cursor:pointer;background:var(--panel-2)}
+.cad-solta span{font-size:24px}
+.cad-solta b{display:block;font-size:14px;word-break:break-all}
+.cad-solta small{color:var(--txt-dim);font-size:12px}
+.cad-solta:hover,.cad-solta.sobre{border-color:#9b1c31}
+.cad-solta.cheia{border-style:solid;border-color:var(--ok);background:rgba(26,138,82,.06)}
+.cad-status{font-size:12.5px;margin:8px 0 0}
+.cad-status:empty{display:none}
+.cad-status.ok{color:var(--ok)}
+.cad-status.erro{color:#9b1c31}
+.cad-status.lendo{color:var(--txt-dim)}
+.cad-opcoes{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-bottom:10px}
+.cad-opcoes button{font:600 12.5px var(--f-ui);padding:10px 6px;border-radius:10px;border:1px solid var(--line);background:#fff;cursor:pointer}
+.cad-opcoes button.on{background:#17181c;color:#fff;border-color:#17181c}
+.cad-senha{display:flex;gap:8px;align-items:flex-end;margin-top:10px}
+.cad-senha .frow{flex:1;margin:0}
+.cad-senha button{border:1px solid var(--line);background:#fff;border-radius:9px;padding:8px 11px;cursor:pointer}
+.cad details{margin:0 2px 12px;font-size:13px}
+.cad summary{cursor:pointer;color:var(--txt-dim)}
+@media (max-width:620px){.cad-opcoes{grid-template-columns:1fr 1fr}.cad-grade{grid-template-columns:1fr}}

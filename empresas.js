@@ -13,8 +13,6 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const zlib = require('zlib');
-const tls = require('tls');
-const https = require('https');
 const { spawn, spawnSync } = require('child_process');
 
 module.exports = function (raiz, claudeBin = 'claude') {
@@ -47,7 +45,7 @@ module.exports = function (raiz, claudeBin = 'claude') {
     const nova = Object.assign({}, antes, {
       id: cnpj, cnpj, nome, pasta,
       uf: String(b.uf || 'SP').toUpperCase().slice(0, 2),
-      regime: ['simples', 'presumido', 'real'].includes(b.regime) ? b.regime : 'simples',
+      regime: ['simples', 'presumido', 'real'].includes(b.regime) ? b.regime : '',
       anexo: ['I', 'II', 'III'].includes(b.anexo) ? b.anexo : 'I',
       rbt12: Math.max(0, Number(b.rbt12) || 0),
       auto: !!b.auto
@@ -98,8 +96,10 @@ module.exports = function (raiz, claudeBin = 'claude') {
         p.on('exit', () => { clearTimeout(prazo); ok(s); });
         p.stdin.end(pergunta, 'utf8');
       });
-      let d;
-      try { d = JSON.parse(/\{[\s\S]*\}/.exec(JSON.parse(saida).result)[0]); }
+      let d, j = null;
+      try { j = JSON.parse(saida); } catch (e) { /* sem saída */ }
+      if (j && j.is_error) throw new Error('o Claude não respondeu: ' + String(j.result || j.subtype).slice(0, 120));
+      try { d = JSON.parse(/\{[\s\S]*\}/.exec(j.result)[0]); }
       catch (e) { throw new Error('não consegui ler o cartão; preencha à mão'); }
       if (d.erro) throw new Error(String(d.erro));
       const cnpj = String(d.cnpj || '').replace(/\D/g, '');
@@ -261,7 +261,8 @@ module.exports = function (raiz, claudeBin = 'claude') {
     for (const k of ['receita', 'devolucoes', 'compras', 'receitaComSt', 'receitaMonofasica']) r[k] = c2(r[k]);
     r.receitaLiquida = c2(Math.max(0, r.receita - r.devolucoes));
 
-    if (e.regime !== 'simples') r.avisos.push('Estimativa automática só para Simples Nacional. Para ' + e.regime + ', peça a análise ao setor Fiscal.');
+    if (!e.regime) r.avisos.push('Informe o regime no cadastro para estimar o imposto.');
+    else if (e.regime !== 'simples') r.avisos.push('Estimativa automática só para Simples Nacional. Para ' + e.regime + ', peça a análise ao setor Fiscal.');
     else if (mes > '2026-12') r.avisos.push('A partir de 2027 a Reforma Tributária muda o Simples: a estimativa automática não vale para ' + mes + '.');
     else if (!e.rbt12) r.avisos.push('Informe a receita dos últimos 12 meses (RBT12) no cadastro para estimar o DAS.');
     else if (e.rbt12 > 4800000) r.avisos.push('RBT12 acima de R$ 4,8 milhões: fora do Simples.');
@@ -276,7 +277,7 @@ module.exports = function (raiz, claudeBin = 'claude') {
     if (r.receitaComSt) r.avisos.push('Há vendas com ICMS já retido por substituição tributária: confira a segregação.');
 
     const reais = v => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-    const md = [`# Apuração ${mes} — ${e.nome} (${e.cnpj})`, `Regime: ${e.regime}${e.regime === 'simples' ? ' · Anexo ' + e.anexo : ''} · RBT12: ${reais(e.rbt12)}`, '',
+    const md = [`# Apuração ${mes} — ${e.nome} (${e.cnpj})`, `Regime: ${e.regime || 'não informado'}${e.regime === 'simples' ? ' · Anexo ' + e.anexo : ''} · RBT12: ${reais(e.rbt12)}`, '',
       `- Notas de venda: ${r.notasVenda}`, `- Receita de vendas: ${reais(r.receita)}`, `- Devoluções: ${reais(r.devolucoes)}`,
       `- Receita líquida: ${reais(r.receitaLiquida)}`, `- Notas de compra: ${r.notasCompra} (${reais(r.compras)})`,
       `- Vendas com ICMS-ST: ${reais(r.receitaComSt)}`, `- Vendas com NCM possivelmente monofásico: ${reais(r.receitaMonofasica)}`,
@@ -300,16 +301,19 @@ module.exports = function (raiz, claudeBin = 'claude') {
   const cifrar = s => powershell('$s=[Console]::In.ReadToEnd(); ConvertTo-SecureString $s -AsPlainText -Force | ConvertFrom-SecureString', s);
   const decifrar = s => powershell("$s=ConvertTo-SecureString ([Console]::In.ReadToEnd().Trim()); [Net.NetworkCredential]::new('',$s).Password", s);
 
+  const FILHO = ['--openssl-legacy-provider', path.join(__dirname, 'certificado.js')];
+  const comoErro = m => /mac verify|invalid password/i.test(m) ? 'senha do certificado incorreta'
+    : /asn1|pkcs12|wrong tag|not enough data|header too long/i.test(m) ? 'este arquivo não parece ser um certificado .pfx' : m;
+
   function guardarCertificado(id, dados64, senha) {
     if (!achar(id)) throw new Error('empresa não cadastrada');
     const pfx = Buffer.from(String(dados64 || '').replace(/^data:[^,]*,/, ''), 'base64');
     if (!pfx.length || !senha) throw new Error('escolha o arquivo .pfx e digite a senha');
-    try { tls.createSecureContext({ pfx, passphrase: senha }); }
-    catch (e) {
-      throw new Error(/unsupported/i.test(e.message)
-        ? 'este .pfx usa criptografia antiga; peça à certificadora ou reexporte o certificado pelo Windows com AES256'
-        : 'não consegui abrir o certificado: confira a senha');
-    }
+    const p = spawnSync(process.execPath, FILHO, { input: JSON.stringify({ pfx: pfx.toString('base64'), senha }),
+      encoding: 'utf8', windowsHide: true, timeout: 20000 });
+    let r = {};
+    try { r = JSON.parse(p.stdout); } catch (e) { /* sem resposta */ }
+    if (!r.ok) throw new Error('não consegui abrir o certificado: ' + comoErro(r.erro || 'sem resposta'));
     fs.mkdirSync(CERTS, { recursive: true });
     fs.writeFileSync(path.join(CERTS, id + '.pfx'), pfx);
     fs.writeFileSync(path.join(CERTS, id + '.senha'), cifrar(senha));
@@ -332,24 +336,22 @@ module.exports = function (raiz, claudeBin = 'claude') {
     `<cUFAutor>${cuf}</cUFAutor><CNPJ>${cnpj}</CNPJ><distNSU><ultNSU>${nsu}</ultNSU></distNSU>` +
     '</distDFeInt></nfeDadosMsg></nfeDistDFeInteresse></soap12:Body></soap12:Envelope>';
 
-  function enviarSefaz(pfx, passphrase, corpo) {
-    const ca = tls.getCACertificates ? [...tls.rootCertificates, ...tls.getCACertificates('system')] : undefined;
-    return new Promise((resolve, reject) => {
-      const req = https.request({
-        host: 'www1.nfe.fazenda.gov.br', path: '/NFeDistribuicaoDFe/NFeDistribuicaoDFe.asmx', method: 'POST',
-        pfx, passphrase, ca, timeout: 60000,
-        headers: {
-          'Content-Type': 'application/soap+xml; charset=utf-8; action="http://www.portalfiscal.inf.br/nfe/wsdl/NFeDistribuicaoDFe/nfeDistDFeInteresse"',
-          'Content-Length': Buffer.byteLength(corpo)
-        }
-      }, res => {
-        let s = '';
-        res.on('data', d => { s += d; if (s.length > 3e7) req.destroy(); });
-        res.on('end', () => res.statusCode === 200 ? resolve(s) : reject(new Error('a Sefaz respondeu HTTP ' + res.statusCode)));
+  function enviarSefaz(pfx, senha, corpo) {
+    return new Promise((ok, erro) => {
+      const p = spawn(process.execPath, FILHO, { stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true });
+      let s = '';
+      const prazo = setTimeout(() => p.kill(), 90000);
+      p.stdout.setEncoding('utf8');
+      p.stdout.on('data', d => s += d);
+      p.stdin.on('error', () => {});
+      p.on('error', e => { clearTimeout(prazo); erro(e); });
+      p.on('close', () => {
+        clearTimeout(prazo);
+        let r = {};
+        try { r = JSON.parse(s); } catch (e) { /* sem resposta */ }
+        r.ok ? ok(r.resposta) : erro(new Error(comoErro(r.erro || 'a consulta à Sefaz não respondeu')));
       });
-      req.on('timeout', () => req.destroy(new Error('a Sefaz demorou demais')));
-      req.on('error', reject);
-      req.end(corpo);
+      p.stdin.end(JSON.stringify({ pfx: pfx.toString('base64'), senha, corpo }));
     });
   }
 

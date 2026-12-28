@@ -662,6 +662,9 @@ function conversaDe(id) {
 }
 
 const EMPRESAS = require('./empresas')(ROOT, CLAUDE_BIN);
+// Uma chave de API esquecida nas variáveis do Windows passa na frente da
+// assinatura do Claude e derruba toda conversa com erro 401.
+delete process.env.ANTHROPIC_API_KEY;
 EMPRESAS.agendar();
 
 /* ---- conversa com um departamento inteiro (id "setor-fiscal") ---- */
