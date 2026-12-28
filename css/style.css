@@ -678,3 +678,18 @@ a.btn.wide{display:block;text-align:center;text-decoration:none;box-sizing:borde
 .flbtn.on{background:#006B5E;border-color:#006B5E}
 .btn:hover{background:#EFE9DB;border-color:var(--gfi-champagne)}
 .flbtn:hover{background:#EFE9DB;border-color:var(--gfi-champagne)}
+
+/* ===================== ABAS COMO PAINEL GRANDE ===================== */
+.tabpane.grande{position:fixed;z-index:30;background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--gfi-champagne);
+  border-radius:14px;box-shadow:0 18px 50px rgba(16,42,43,.22);padding:18px 20px;box-sizing:border-box}
+.tabpane.grande > *{flex:0 0 auto}
+.tabpane.grande .fecha-painel{position:absolute;right:14px;top:12px}
+.tabpane.grande > .panehead{padding-right:52px}
+.tabpane.grande h2{font-size:19px}
+.tabpane.grande :is(#team-list,#hire-list,#rooms-list,#emp-lista,#ent-lista,#rh-lista,#hub-lista){
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px;align-items:start;overflow:visible}
+.tabpane.grande :is(#team-list,#hire-list) > :not([class*="card"]):not([class*="agent"]):not([class*="emp"]):not([class*="row"]){grid-column:1/-1}
+.tabpane.grande .opts{max-width:460px}
+.tabpane.grande .filterbar{max-width:640px}
+.tabpane.grande :is(#emp-lista,#ent-lista,#rh-lista,#hub-lista) > :is(select,h3,h4,p,button,.ent-sel,.ent-num,.filterbar,.frow,.hint,.panehead,.ges-abas){grid-column:1/-1}
+.tabpane.grande :is(#emp-lista,#ent-lista,#rh-lista,#hub-lista) > :is(select,.ent-sel,.frow,.btn){max-width:460px}
