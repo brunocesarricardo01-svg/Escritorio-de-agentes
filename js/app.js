@@ -1362,6 +1362,8 @@ function pintarMonitor(soEstado) {
                   : s.externo ? 'no ar · fora daqui' : s.estado;
 
   const local = s.tipo === 'local';
+  // painel publicado não se liga nem se desliga daqui, e não tem log
+  for (const id of ['#mon-ligar', '#mon-desligar', '#mon-log']) $(id).style.display = s.tipo === 'web' ? 'none' : '';
   $('#mon-ligar').disabled = !local || s.estado === 'no ar' || s.estado === 'subindo';
   // não derruba processo que você subiu por fora; só o que nasceu aqui
   $('#mon-desligar').disabled = !local || s.estado === 'desligado' || s.externo;
@@ -1655,8 +1657,9 @@ $('#file-import').addEventListener('change', e => {
 });
 $('#btn-reset').addEventListener('click', async () => {
   if (!await confirmar('Restaurar o quadro padrão?',
-      'Os agentes que você cadastrou à mão serão perdidos. Exporte antes se quiser guardar.',
+      'Os agentes que você cadastrou à mão e as suas edições serão perdidos. Antes de restaurar, baixo uma cópia da equipe (equipe.json).',
       'Restaurar')) return;
+  $('#btn-export').click();   // cópia antes de apagar as edições
   ROSTER.reset(); syncActors(); renderAll(); toast('Quadro restaurado.');
 });
 

@@ -172,7 +172,7 @@ const ROSTER = (() => {
       desc: 'Conduz a baixa de empresa (regular ou com débito) e o distrato com liquidante.',
       why: 'Empresa mal baixada deixa pendência que volta pro sócio, anos depois.',
       entrega: 'Distrato + cronograma + declarações fracionadas + plano de comunicação aos credores.' },
-    { key: 'due-diligence-contabil', name: 'Simone', role: 'Due diligence contábil-fiscal', emoji: '🔎', cat: 'sugerido', dept: 'societario',
+    { key: 'due-diligence-contabil', name: 'Simone', role: 'Due diligence contábil-fiscal', emoji: '🔎', cat: 'sugerido', dept: 'societario', sistema: 'gfi-gestao',
       desc: 'Faz due diligence pré-M&A: passivos ocultos, contingências e ajuste de EBITDA.',
       why: 'Entra quando um cliente da casa vai vender, comprar ou receber aporte.',
       entrega: 'Relatório final com achados por gravidade (alta/média/baixa) + EBITDA ajustado + cláusulas de garantia sugeridas.',
@@ -181,7 +181,7 @@ const ROSTER = (() => {
       desc: 'Responde TIF, auto de infração e despacho decisório, com os prazos certos de cada um.',
       why: 'Prazo perdido numa intimação vira autuação definitiva.',
       entrega: 'Minuta de resposta fundamentada + cronograma + protocolo via e-CAC.' },
-    { key: 'malha-fina-pf-diagnostico', name: 'Tatiane', role: 'Malha fina — pessoa física', emoji: '🕵️', cat: 'sugerido', dept: 'societario',
+    { key: 'malha-fina-pf-diagnostico', name: 'Tatiane', role: 'Malha fina — pessoa física', emoji: '🕵️', cat: 'sugerido', dept: 'societario', sistema: 'gfi-gestao',
       desc: 'Decifra o extrato de pendência do IRPF e decide entre retificar ou apresentar defesa.',
       why: 'Cliente em malha fina quer resposta rápida — e dentro do prazo de 30 dias.',
       entrega: 'Extrato decifrado + decisão entre retificar ou defender + minuta pronta + guia com Selic.',
@@ -195,7 +195,7 @@ const ROSTER = (() => {
       desc: 'Cruza ECD, ECF, EFDs, eSocial e Reinf procurando divergência antes que a Receita ache.',
       why: 'Auditoria interna trimestral evita susto na hora de transmitir a ECF.',
       entrega: 'Espelho de divergências por valor e criticidade + plano de ajuste com a ordem certa de retificação.' },
-    { key: 'backup-escritorio', name: 'Vinícius', role: 'Backup e segurança dos dados', emoji: '🛡️', cat: 'sugerido', dept: 'societario',
+    { key: 'backup-escritorio', name: 'Vinícius', role: 'Backup e segurança dos dados', emoji: '🛡️', cat: 'sugerido', dept: 'societario', sistema: 'gfi-gestao',
       desc: 'Cuida da política de backup (regra 3-2-1), retenção e teste mensal de restore.',
       why: 'Livro contábil e XML de cliente não podem depender de um disco só.',
       entrega: 'Política de backup escrita + arquitetura 3-2-1 + cronograma de execução + teste de restore mensal + plano de resposta a incidente.',
@@ -265,7 +265,7 @@ const ROSTER = (() => {
       desc: 'Simula o impacto da CBS/IBS por ano de transição e aponta regime diferenciado aplicável.',
       why: 'A mudança tributária mais importante da década — cliente que não se planeja agora sente depois.',
       entrega: 'Simulação paralela (regime atual × CBS/IBS) por ano de transição + matriz de impacto + plano de adequação 2026-2033.' },
-    { key: 'parcelamento-receita-federal', name: 'Viviane', role: 'Parcelamentos federais', emoji: '🧾', cat: 'sugerido', dept: 'planejamento',
+    { key: 'parcelamento-receita-federal', name: 'Viviane', role: 'Parcelamentos federais', emoji: '🧾', cat: 'sugerido', dept: 'planejamento', sistema: 'gfi-gestao',
       desc: 'Simula parcelamento ordinário, transação tributária e RJ para débito federal sem caixa pra pagar à vista.',
       why: 'Transação da PGFN pode dar desconto de até 65% — vale sempre simular antes de aderir ao primeiro que aparece.',
       entrega: 'Simulação de cenários (à vista × ordinário × transação) + adesão + guias mensais.',
@@ -280,19 +280,19 @@ const ROSTER = (() => {
       why: 'Divergência na DMED é malha fina garantida do paciente do cliente.',
       entrega: 'Arquivo pronto para transmissão + recibo + alerta sobre o CPF obrigatório nos recibos.',
       naoUse: 'Só serve para clínicas, médicos PJ e operadoras de saúde.' },
-    { key: 'irpf-declaracao-completa', name: 'Rogério', role: 'IRPF — declaração completa', emoji: '📑', cat: 'sugerido', dept: 'planejamento',
+    { key: 'irpf-declaracao-completa', name: 'Rogério', role: 'IRPF — declaração completa', emoji: '📑', cat: 'sugerido', dept: 'planejamento', sistema: 'gfi-gestao',
       desc: 'Declara o IRPF anual de sócios e clientes PF, simulando simplificada x completa.',
       why: 'Sócio de cliente PJ quase sempre também precisa da GFI na pessoa física.',
       entrega: 'Declaração simulada (simplificada × completa) + guias (cota única ou parceladas) + lista de bens.',
       naoUse: 'Ainda sem sistema real plugado — hoje roda sob demanda, fora do PGD.' },
-    { key: 'valuation-pme', name: 'Letícia', role: 'Valuation de PME', emoji: '💹', cat: 'sugerido', dept: 'planejamento',
+    { key: 'valuation-pme', name: 'Letícia', role: 'Valuation de PME', emoji: '💹', cat: 'sugerido', dept: 'planejamento', sistema: 'gfi-gestao',
       desc: 'Faz valuation de PME por DCF e múltiplos comparáveis, com faixa mínimo-médio-máximo.',
       why: 'Entra quando o cliente vai vender a empresa ou receber investidor.',
       entrega: 'Faixa de valor (mínimo-médio-máximo) + planilha de fluxo de caixa descontado + análise de sensibilidade.',
       naoUse: 'Só entra quando o cliente vai vender a empresa ou captar investidor.' },
 
     /* ---------- RELACIONAMENTO, COBRANÇA & FINANCEIRO ---------- */
-    { key: 'cobranca-honorarios', name: 'Sabrina', role: 'Cobrança de honorários', emoji: '💵', cat: 'sugerido', dept: 'relacionamento',
+    { key: 'cobranca-honorarios', name: 'Sabrina', role: 'Cobrança de honorários', emoji: '💵', cat: 'sugerido', dept: 'relacionamento', sistema: 'gfi-gestao',
       desc: 'Toca a régua de cobrança de honorários atrasados, do lembrete amigável até a execução.',
       why: 'Honorário em dia é o que mantém a casa funcionando.',
       entrega: 'Régua de cobrança em 5 etapas + modelos prontos de cada etapa + estratégia de protesto se chegar nisso.',
@@ -314,7 +314,7 @@ const ROSTER = (() => {
       desc: 'Formaliza a entrada de cliente novo: contrato, procuração e-CAC, LGPD e cadastro no sistema.',
       why: 'Primeira impressão da GFI com quem acabou de assinar.',
       entrega: 'Pacote completo (contrato + procuração + termo LGPD) + checklist da primeira semana e do primeiro mês.' },
-    { key: 'triagem-whatsapp', name: 'Jonas', role: 'Triagem do WhatsApp', emoji: '💬', cat: 'sugerido', dept: 'relacionamento',
+    { key: 'triagem-whatsapp', name: 'Jonas', role: 'Triagem do WhatsApp', emoji: '💬', cat: 'sugerido', dept: 'relacionamento', sistema: 'gfi-gestao',
       desc: 'Classifica as mensagens do WhatsApp da casa por urgência e encaminha para o responsável certo.',
       why: 'Evita que um pedido urgente se perca no meio da rotina.',
       entrega: 'Tabela de triagem (mensagem → área → urgência → responsável) + modelos de resposta padrão.',
@@ -338,7 +338,7 @@ const ROSTER = (() => {
   function defaults() {
     const base = BOSSES.map(b => Object.assign({}, b, { look: Object.assign({}, b.look) }));
     // o HQ nasce com o time inteiro em serviço
-    for (const c of CATALOG) base.push(fromCatalog(c));
+    for (const c of CATALOG) if (c.key !== 'exemplo') base.push(fromCatalog(c));
     return base;
   }
 
