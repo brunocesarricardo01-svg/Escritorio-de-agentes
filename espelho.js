@@ -100,5 +100,5 @@ module.exports = (ROOT, EMPRESAS, entrada = path.join(os.homedir(), 'Documents',
     fs.writeFileSync(ARQ, JSON.stringify(d, null, 1));
   }
 
-  return { importar, ano, guardar, vencimento };
+  return { importar, ano, guardar, vencimento, guiasDoContador };
 };

@@ -931,6 +931,30 @@ function buscaUrl(urlStr, redirecoesRestantes) {
   });
 }
 
+/* fechamento completo (DRE, canais, ressalvas): os dois tokens ficam só aqui */
+async function buscaDreLunaro() {
+  const s = lerSegredos();
+  if (!s.lunaroHubToken || !s.lunaroAdminToken) return { ok: false, motivo: 'faltam os tokens da Central em data/segredos.json' };
+  try {
+    const q = new URLSearchParams({ formato: 'json', modo: 'dre', token: s.lunaroHubToken, token2: s.lunaroAdminToken });
+    return JSON.parse(await buscaUrl(LUNARO_URL + '?' + q, 3));
+  } catch (e) { return { ok: false, motivo: 'a Central de Lojas não respondeu' }; }
+}
+async function buscaPagarLunaro() {
+  const s = lerSegredos();
+  if (!s.lunaroHubToken || !s.lunaroAdminToken) return null;
+  const q = new URLSearchParams({ formato: 'json', modo: 'pagar', token: s.lunaroHubToken, token2: s.lunaroAdminToken });
+  return JSON.parse(await buscaUrl(LUNARO_URL + '?' + q, 3));
+}
+async function buscaAvisoLunaro() {
+  const token = lerSegredos().lunaroHubToken;
+  if (!token) return { ok: false, motivo: 'sem lunaroHubToken em data/segredos.json' };
+  try { return JSON.parse(await buscaUrl(LUNARO_URL + '?' + new URLSearchParams({ formato: 'json', modo: 'aviso', token }), 3)); }
+  catch (e) { return { ok: false, motivo: 'a Central de Lojas não respondeu' }; }
+}
+const GESTAO = require('./gestao')({ claudeBin: CLAUDE_BIN, cwd: ROOT, EMPRESAS, ESPELHO, buscar: buscaDreLunaro,
+  buscarAviso: buscaAvisoLunaro, buscarPagar: buscaPagarLunaro, avisar: (t, x) => AVISOS.avisar(t, x, 'normal').catch(() => {}) });
+
 async function buscaResumoLunaro() {
   if (Date.now() - lunaroCache.quando < 120000 && lunaroCache.dados) return lunaroCache.dados;
   const token = lerSegredos().lunaroHubToken;
@@ -1008,6 +1032,14 @@ const servidor = http.createServer(async (req, res) => {
     let corpo = '';
     req.on('data', d => { corpo += d; if (corpo.length > 1e4) req.destroy(); });
     return req.on('end', () => responder(() => { const b = JSON.parse(corpo || '{}'); ESPELHO.guardar(mesp[1], b.mes, b.rbt12); return {}; }));
+  }
+  if (/^\/api\/gestao(\/(analise|hoje))?$/.test(rota) && req.method === 'GET') {
+    // fechamento das lojas tem retiradas e saldos: só neste computador
+    if (!/^(::1|127\.0\.0\.1|::ffff:127\.0\.0\.1)$/.test(req.socket.remoteAddress) || req.headers['x-forwarded-for'])
+      return json(res, 200, { ok: false, motivo: 'a Gestão só abre no computador do escritório (http://127.0.0.1:4321)' });
+    const mes = url.searchParams.get('mes') || '';
+    try { return json(res, 200, { ok: true, ...(rota === '/api/gestao/hoje' ? await GESTAO.hoje() : rota === '/api/gestao' ? await GESTAO.mes(mes) : { texto: await GESTAO.analise(mes) }) }); }
+    catch (e) { return json(res, 200, { ok: false, motivo: e.message }); }
   }
   if (rota === '/api/entregas' && req.method === 'GET') return json(res, 200, { ok: true, ...NIBO.estado() });
   if (rota === '/api/entregas/atualizar' && req.method === 'POST') { NIBO.atualizar(); return json(res, 200, { ok: true }); }

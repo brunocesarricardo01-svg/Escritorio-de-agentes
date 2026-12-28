@@ -593,3 +593,13 @@ button{font-family:inherit;color:inherit}
 .esp .confere{color:var(--ok);font-weight:700}
 .esp .diverge{color:#9b1c31;font-weight:700}
 .esp-rola{overflow-x:auto}
+
+/* ---------- gestão das lojas ---------- */
+.ges-par{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0}
+.ges-par small{display:block;font-size:10px;color:var(--ink3, #888);text-transform:uppercase}
+.ges-par b{font-size:12.5px;white-space:nowrap}
+.ges-res{margin:6px 0 0;padding-left:16px;font-size:12px}
+.ges-analise{white-space:pre-wrap;font-size:12.5px;margin:8px 0}
+a.btn.wide{display:block;text-align:center;text-decoration:none;box-sizing:border-box}
+.tabs{flex-wrap:wrap}
+.tabs .tab{flex:1 0 25%}
