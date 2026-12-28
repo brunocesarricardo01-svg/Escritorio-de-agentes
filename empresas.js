@@ -214,6 +214,16 @@ module.exports = function (raiz, claudeBin = 'claude') {
   const MONOFASICO = /^(2201|2202|2203|2710|3003|3004|330[3-7]|3401|4011|4013)/;
   const c2 = v => Math.round(v * 100) / 100;
 
+  // XML já lido fica na memória; só relê o arquivo que mudou (data ou tamanho)
+  const lidas = new Map();
+  function notaDoArquivo(arq) {
+    const { mtimeMs, size } = fs.statSync(arq), g = lidas.get(arq);
+    if (g && g.mtimeMs === mtimeMs && g.size === size) return g.n;
+    const n = lerXml(fs.readFileSync(arq, 'utf8'));
+    lidas.set(arq, { mtimeMs, size, n });
+    return n;
+  }
+
   function notasDe(e) {
     const notas = new Map(), canceladas = new Set();
     for (const sub of ['xml-vendas', 'xml-compras']) {
@@ -221,7 +231,7 @@ module.exports = function (raiz, claudeBin = 'claude') {
       if (!fs.existsSync(dir)) continue;
       for (const f of fs.readdirSync(dir)) {
         if (!/\.xml$/i.test(f)) continue;
-        const n = lerXml(fs.readFileSync(path.join(dir, f), 'utf8'));
+        const n = notaDoArquivo(path.join(dir, f));
         if (!n) continue;
         if (n.evento) canceladas.add(n.chave); else notas.set(n.chave, n);
       }

@@ -1280,13 +1280,17 @@ const servidor = http.createServer(async (req, res) => {
   const arquivo = path.join(ROOT, path.normalize(rel).replace(/^(\.\.[/\\])+/, ''));
   if (!arquivo.startsWith(ROOT)) { res.writeHead(403).end('forbidden'); return; }
 
-  fs.readFile(arquivo, (err, buf) => {
-    if (err) { res.writeHead(404, { 'Content-Type': 'text/plain' }).end('404'); return; }
-    res.writeHead(200, {
-      'Content-Type': TYPES[path.extname(arquivo).toLowerCase()] || 'application/octet-stream',
-      'Cache-Control': 'no-store'
+  // o navegador guarda o arquivo e só baixa de novo se ele mudou (ETag)
+  const falta = () => { res.writeHead(404, { 'Content-Type': 'text/plain' }).end('404'); };
+  fs.stat(arquivo, (errStat, st) => {
+    if (errStat || !st.isFile()) return falta();
+    const cabecalho = { 'Cache-Control': 'no-cache', ETag: `"${st.size}-${Math.round(st.mtimeMs)}"` };
+    if (req.headers['if-none-match'] === cabecalho.ETag) { res.writeHead(304, cabecalho).end(); return; }
+    fs.readFile(arquivo, (err, buf) => {
+      if (err) return falta();
+      res.writeHead(200, { ...cabecalho, 'Content-Type': TYPES[path.extname(arquivo).toLowerCase()] || 'application/octet-stream' });
+      res.end(buf);
     });
-    res.end(buf);
   });
 });
 
