@@ -36,10 +36,42 @@ const CONVERSA = (() => {
     .replace(/`([^`\n]+)`/g, '<code>$1</code>')
     .replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>')
     .replace(/^#{1,4} +(.+)$/gm, '<b class="cv-tit">$1</b>')
+    .replace(/\[([^\]\n]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
     .replace(/(?:^\|.*\|[ \t]*(?:\n|$))+/gm, bloco => '<table class="cv-tab">' + bloco.trim().split('\n')
       .filter(l => !/^\|[\s:|-]+\|\s*$/.test(l))
       .map((l, i) => '<tr>' + l.trim().slice(1, -1).split('|').map(c => (i ? '<td>' : '<th>') + c.trim() + (i ? '</td>' : '</th>')).join('') + '</tr>')
       .join('') + '</table>');
+
+  /** a resposta pronta para colar no WhatsApp: *negrito*, sem # e a tabela em linhas */
+  const paraMensagem = t => String(t)
+    .replace(/(?:^\|.*\|[ \t]*(?:\n|$))+/gm, bloco => {
+      const [titulos, ...linhas] = bloco.trim().split('\n').filter(l => !/^\|[\s:|-]+\|\s*$/.test(l))
+        .map(l => l.trim().slice(1, -1).split('|').map(c => c.trim().replace(/\*\*/g, '')));
+      return linhas.map(l => '• *' + l[0] + '* — ' + l.slice(1).map((c, i) => titulos[i + 1] + ': ' + c).join('; ')).join('\n') + '\n';
+    })
+    .replace(/^#{1,4} +(.+)$/gm, (m, titulo) => '*' + titulo.replace(/\*\*/g, '') + '*')
+    .replace(/\*\*([^*\n]+)\*\*/g, '*$1*')
+    .replace(/\[([^\]\n]+)\]\((https?:[^)\s]+)\)/g, '$1: $2')
+    .replace(/`/g, '');
+
+  /** copia nos dois formatos: Word e e-mail recebem a tabela, WhatsApp recebe o texto */
+  async function copiar(texto, botao) {
+    const simples = paraMensagem(texto);
+    const rico = '<div style="white-space:pre-wrap">' + formata(texto).replace(/<table class="cv-tab">/g, '<table border="1" cellpadding="4" style="border-collapse:collapse;white-space:normal">') + '</div>';
+    let ok = false;
+    try {
+      await navigator.clipboard.write([new ClipboardItem({
+        'text/plain': new Blob([simples], { type: 'text/plain' }), 'text/html': new Blob([rico], { type: 'text/html' }) })]);
+      ok = true;
+    } catch (e) {   // pelo celular (http) o navegador não libera a área de transferência nova
+      const area = document.createElement('textarea');
+      area.value = simples; document.body.appendChild(area); area.select();
+      ok = document.execCommand('copy');
+      area.remove();
+    }
+    botao.textContent = ok ? '✓ Copiado' : 'Não deu, selecione o texto';
+    setTimeout(() => { botao.textContent = '📋 Copiar'; }, 2000);
+  }
 
   const ATALHOS = {
     setor: ['O que este setor faz e quem cuida de quê?',
@@ -51,6 +83,7 @@ const CONVERSA = (() => {
   };
 
   let claude = null;   // { instalado, conectado }
+  let mensagens = [];  // o que está na tela, para o botão de copiar
 
   async function checarLogin() {
     try { claude = await (await fetch('/api/claude')).json(); }
@@ -123,11 +156,12 @@ const CONVERSA = (() => {
     const c = el.linhas();
     const nofim = c.scrollHeight - c.scrollTop - c.clientHeight < 60;
 
-    let html = e.historico.map(m => {
+    mensagens = e.historico;
+    let html = e.historico.map((m, n) => {
       const quem = m.quem === 'voce' ? 'Você' : nome;
       const tag = (m.modo === 'resolver' ? ' · modo resolver' : '') +
                   (m.anexos ? ` · 📎 ${m.anexos} anexo(s)` : '');
-      return `<div class="cv-msg ${m.quem}"><span class="qm">${esc(quem + tag)}</span>${formata(m.texto)}</div>`;
+      return `<div class="cv-msg ${m.quem}"><span class="qm">${esc(quem + tag)}</span>${formata(m.texto)}${m.quem === 'agente' ? `<button class="mini cv-copiar" data-copiar="${n}">📋 Copiar</button>` : ''}</div>`;
     }).join('');
 
     const semLogin = e.precisaLogin || (claude && claude.instalado && !claude.conectado);
@@ -251,6 +285,8 @@ const CONVERSA = (() => {
   function ligarEventos() {
     el.enviar().addEventListener('click', enviar);
     el.linhas().addEventListener('click', async ev => {
+      const botao = ev.target.closest('[data-copiar]');
+      if (botao) return copiar(mensagens[botao.dataset.copiar].texto, botao);
       if (!ev.target.closest('[data-parar]')) return;
       try { await fetch(`/api/agentes/${id}/parar`, { method: 'POST' }); } catch (e) {}
       atualizar();
