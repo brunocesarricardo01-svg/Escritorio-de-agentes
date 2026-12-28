@@ -662,6 +662,7 @@ function conversaDe(id) {
 }
 
 const EMPRESAS = require('./empresas')(ROOT, CLAUDE_BIN);
+const NIBO = require('./nibo')(ROOT, CLAUDE_BIN, EMPRESAS, (t, x) => AVISOS.avisar(t, x, 'normal').catch(() => {}));
 // Uma chave de API esquecida nas variáveis do Windows passa na frente da
 // assinatura do Claude e derruba toda conversa com erro 401.
 delete process.env.ANTHROPIC_API_KEY;
@@ -975,6 +976,8 @@ const servidor = http.createServer(async (req, res) => {
   }
 
   /* ---- API ---- */
+  if (rota === '/api/entregas' && req.method === 'GET') return json(res, 200, { ok: true, ...NIBO.estado() });
+  if (rota === '/api/entregas/atualizar' && req.method === 'POST') { NIBO.atualizar(); return json(res, 200, { ok: true }); }
   if (rota === '/api/avisos' && req.method === 'GET') return json(res, 200, AVISOS.publico());
   if (rota === '/api/avisos/resumo' && req.method === 'GET')
     return AVISOS.montarResumo().then(l => json(res, 200, { linhas: l }));
