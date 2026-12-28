@@ -214,6 +214,20 @@ const CONVERSA = (() => {
 
   function pararMic() { if (mic) { const m = mic; mic = null; m.stop(); } $('cv-mic').classList.remove('rec'); }
 
+  /** ao parar de falar, o texto volta com vírgula e ponto; se você já mexeu ou enviou, fica como está */
+  async function pontuarDitado() {
+    const campo = el.texto(), ditado = campo.value;
+    if (!ditado.trim()) return;
+    const antes = campo.placeholder;
+    campo.classList.add('pontuando');
+    try {
+      const r = await (await fetch('/api/pontuar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texto: ditado }) })).json();
+      if (r.ok && campo.value === ditado) campo.value = r.texto;
+    } catch (e) { /* sem pontuação, o texto ditado continua valendo */ }
+    campo.classList.remove('pontuando');
+    campo.placeholder = antes;
+  }
+
   function ligarMic() {
     if (mic) return pararMic();
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -224,7 +238,7 @@ const CONVERSA = (() => {
     mic.lang = 'pt-BR'; mic.continuous = true; mic.interimResults = true;
     mic.onresult = ev => { if (mic) el.texto().value = antes + Array.from(ev.results, r => r[0].transcript).join(''); };
     mic.onerror = ev => { if (ev.error === 'not-allowed') alertaSistema('O navegador bloqueou o microfone. Libere no cadeado ao lado do endereço.'); };
-    mic.onend = () => { mic = null; $('cv-mic').classList.remove('rec'); };
+    mic.onend = () => { mic = null; $('cv-mic').classList.remove('rec'); pontuarDitado(); };
     mic.start();
     $('cv-mic').classList.add('rec');
   }

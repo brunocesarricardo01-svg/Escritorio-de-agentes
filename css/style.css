@@ -321,6 +321,7 @@ button{font-family:inherit;color:inherit}
   font-weight:700;color:var(--txt-dim);margin-bottom:5px}
 .cv-msg.voce .qm{color:rgba(255,255,255,.6)}
 .cv-tit{display:block;font-size:14.5px}
+.pontuando{opacity:.55}
 .cv-copiar{display:block;margin-top:8px;white-space:normal;cursor:pointer}
 .cv-tab{border-collapse:collapse;margin:6px 0;white-space:normal;font-size:12.5px}
 .cv-tab th,.cv-tab td{border:1px solid var(--line);padding:5px 9px;text-align:left;vertical-align:top}
