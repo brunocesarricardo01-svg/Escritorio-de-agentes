@@ -94,9 +94,7 @@
     if (h) $('#rh-imprimir').onclick = () => {
       const j = window.open('', '_blank');
       if (!j) return void ($('#rh-erro').textContent = 'o navegador bloqueou a janela de impressão');
-      j.document.write(`<title>Holerite</title><style>body{font:13px sans-serif;padding:24px}table{width:100%;border-collapse:collapse}td,th{border:1px solid #999;padding:4px 6px;text-align:left}button{display:none}</style>
-        <h3>${esc((empresas.find(x => x.id === cnpj) || {}).nome)}</h3><p>${esc(f.nome)} · ${esc(f.cargo)} · ${esc(mes.split('-').reverse().join('/'))}</p>
-        ${document.querySelector('.rh-hol').outerHTML}<h3>Líquido ${reais(h.liquido)}</h3><p>FGTS do mês: ${reais(h.fgts)}</p><br><p>Assinatura: ______________________</p>`);
+      j.document.write(window.reciboSalario(empresas.find(x => x.id === cnpj) || {}, f, h, mes));
       j.document.close(); j.print();
     };
     $('#rh-calcular').onclick = async () => {
