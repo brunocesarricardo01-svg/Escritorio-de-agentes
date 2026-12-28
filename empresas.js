@@ -13,6 +13,7 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const zlib = require('zlib');
+const crypto = require('crypto');
 const { spawn, spawnSync } = require('child_process');
 
 module.exports = function (raiz, claudeBin = 'claude') {
@@ -228,6 +229,34 @@ module.exports = function (raiz, claudeBin = 'claude') {
     return [...notas.values()].filter(n => !n.negada && !canceladas.has(n.chave));
   }
 
+  /** o que dá, o que não dá e o que falta, pelas regras da LC 123 e do regime */
+  function vereditos(e, r) {
+    const v = [], reais = x => Number(x).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    const diz = (tipo, texto) => v.push({ tipo, texto });
+    if (!e.regime) diz('falta', 'Informar o regime tributário: sem ele não há cálculo do imposto.');
+    if (e.regime === 'simples') {
+      if (!e.rbt12) diz('falta', 'Informar a receita dos últimos 12 meses (RBT12) para calcular o DAS.');
+      else if (r.das) diz('pode', 'Calcular o DAS: estimativa de ' + reais(r.das.valor) + ', antes das segregações.');
+      if (r.receitaComSt) diz('pode', 'Segregar ' + reais(r.receitaComSt) + ' com ICMS já retido por substituição: esse ICMS sai do DAS.');
+      if (r.receitaMonofasica) diz('pode', 'Segregar o PIS/COFINS monofásico na revenda: até ' + reais(r.receitaMonofasica) + ', conferindo o NCM.');
+      if (r.compras) diz('nao', 'Tomar crédito de ICMS, PIS ou COFINS sobre as compras: o Simples não permite.');
+    }
+    if (e.regime === 'presumido') {
+      if (r.receitaMonofasica) diz('pode', 'Aplicar alíquota zero de PIS/COFINS na revenda monofásica: até ' + reais(r.receitaMonofasica) + '.');
+      if (r.compras) diz('nao', 'Tomar crédito de PIS/COFINS sobre as compras: no presumido o regime é cumulativo.');
+    }
+    if (e.regime === 'real' && r.compras) diz('pode', 'Avaliar crédito de PIS/COFINS e ICMS sobre ' + reais(r.compras) + ' em compras, item a item.');
+    if (r.devolucoes > r.receita) diz('conferir', 'Devoluções (' + reais(r.devolucoes) + ') maiores que as vendas do mês: falta XML de venda ou a devolução é de outro mês.');
+    else if (r.devolucoes) diz('pode', 'Abater ' + reais(r.devolucoes) + ' de devoluções da receita.');
+    if (r.compras > 5 * r.receita) diz('conferir', 'Compras muito acima das vendas: confira se todos os XML de venda e cupons entraram.');
+    const dir = path.join(e.pasta, 'xml-compras', 'resumos');
+    if (fs.existsSync(dir)) {
+      const faltam = fs.readdirSync(dir).filter(f => !fs.existsSync(path.join(e.pasta, 'xml-compras', f))).length;
+      if (faltam) diz('falta', faltam + ' nota(s) de compra vieram só em resumo: o XML completo depende da manifestação na Sefaz.');
+    }
+    return v;
+  }
+
   function apurar(id, mes) {
     const e = achar(id);
     if (!e) throw new Error('empresa não cadastrada');
@@ -237,7 +266,7 @@ module.exports = function (raiz, claudeBin = 'claude') {
     const r = {
       empresa: e.nome, cnpj: e.cnpj, regime: e.regime, mes, meses,
       notasVenda: 0, notasCompra: 0, receita: 0, devolucoes: 0, compras: 0,
-      receitaComSt: 0, receitaMonofasica: 0, porCfop: {}, outrasSaidas: {}, avisos: []
+      receitaComSt: 0, receitaMonofasica: 0, grupos: {}, porCfop: {}, outrasSaidas: {}, avisos: []
     };
     for (const n of todas.filter(x => x.mes === mes)) {
       const propria = n.emit === e.cnpj;
@@ -253,6 +282,8 @@ module.exports = function (raiz, claudeBin = 'claude') {
       for (const i of n.itens) {
         if (!VENDA.test(i.cfop)) { r.outrasSaidas[i.cfop] = c2((r.outrasSaidas[i.cfop] || 0) + i.valor); continue; }
         r.receita += i.valor;
+        const g = `NCM ${i.ncm} · CFOP ${i.cfop} · CSOSN/CST ${i.csosn || '-'} · PIS ${i.cstPis || '-'}`;
+        r.grupos[g] = c2((r.grupos[g] || 0) + i.valor);
         r.porCfop[i.cfop] = c2((r.porCfop[i.cfop] || 0) + i.valor);
         if (i.csosn === '500' || i.csosn === '60' || /^[56]40[45]$/.test(i.cfop)) r.receitaComSt += i.valor;
         if (MONOFASICO.test(i.ncm)) r.receitaMonofasica += i.valor;
@@ -276,6 +307,7 @@ module.exports = function (raiz, claudeBin = 'claude') {
     if (r.receitaMonofasica) r.avisos.push('Há itens com NCM de possível PIS/COFINS monofásico: confira a segregação.');
     if (r.receitaComSt) r.avisos.push('Há vendas com ICMS já retido por substituição tributária: confira a segregação.');
 
+    r.vereditos = vereditos(e, r);
     const reais = v => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
     const md = [`# Apuração ${mes} — ${e.nome} (${e.cnpj})`, `Regime: ${e.regime || 'não informado'}${e.regime === 'simples' ? ' · Anexo ' + e.anexo : ''} · RBT12: ${reais(e.rbt12)}`, '',
       `- Notas de venda: ${r.notasVenda}`, `- Receita de vendas: ${reais(r.receita)}`, `- Devoluções: ${reais(r.devolucoes)}`,
@@ -284,10 +316,67 @@ module.exports = function (raiz, claudeBin = 'claude') {
       r.das ? `- DAS estimado: ${reais(r.das.valor)} (alíquota efetiva ${r.das.aliquotaEfetiva}%)` : '', '',
       '## Receita por CFOP', ...Object.entries(r.porCfop).map(([k, v]) => `- ${k}: ${reais(v)}`), '',
       '## Saídas fora da receita', ...Object.entries(r.outrasSaidas).map(([k, v]) => `- ${k}: ${reais(v)}`), '',
+      '## Veredito', ...r.vereditos.map(x => `- [${x.tipo}] ${x.texto}`), '',
       '## Avisos', ...r.avisos.map(a => '- ' + a)].join('\n');
     fs.mkdirSync(path.join(e.pasta, 'relatorios'), { recursive: true });
     fs.writeFileSync(path.join(e.pasta, 'relatorios', `apuracao-${mes}.md`), md);
     return r;
+  }
+
+  /** tudo que o agente precisa, sem abrir um XML sequer */
+  function resumo(id, qual) {
+    const e = achar(id);
+    if (!e) return '';
+    const primeiro = apurar(id, qual);
+    const linhas = [`EMPRESA: ${e.nome}, CNPJ ${e.cnpj}, ${e.uf}. Regime: ${e.regime || 'NÃO INFORMADO'}` +
+      (e.regime === 'simples' ? `, anexo ${e.anexo}` : '') + `. Receita 12 meses (RBT12): ${e.rbt12 || 'NÃO INFORMADA'}.`,
+      `Certificado: ${e.temCert ? 'sim' : 'não'}. Última busca na Sefaz: ${e.ultimoResultado || 'nenhuma'}.`];
+    for (const mes of [primeiro.mes, ...primeiro.meses.filter(m => m !== primeiro.mes)].slice(0, 4)) {
+      const r = mes === primeiro.mes ? primeiro : apurar(id, mes);
+      linhas.push(`\n${mes}: ${r.notasVenda} venda(s), receita ${r.receita}, devoluções ${r.devolucoes}; ` +
+        `${r.notasCompra} compra(s), total ${r.compras}; ST ${r.receitaComSt}; possível monofásico ${r.receitaMonofasica}` +
+        (r.das ? `; DAS estimado ${r.das.valor} (${r.das.aliquotaEfetiva}%)` : ''));
+      for (const [g, v] of Object.entries(r.grupos).sort((a, b) => b[1] - a[1]).slice(0, 12)) linhas.push(`  venda ${g}: ${v}`);
+    }
+    return linhas.join('\n').slice(0, 5000);
+  }
+
+  const escrevendo = new Map();
+  function parecer(id, mes) {
+    const e = achar(id);
+    if (!e) return Promise.reject(new Error('empresa não cadastrada'));
+    const r = apurar(id, mes);
+    if (!r.notasVenda && !r.notasCompra) return Promise.resolve('');
+    const pedido = 'Você é o setor de Tributos de um escritório contábil. Dê o parecer do mês ' + r.mes + ' usando só os dados abaixo. ' +
+      'Responda já, em português, no máximo 130 palavras, em três blocos curtos: "Dá para fazer", "Não dá" e "Falta para fechar". ' +
+      'Termine com "Próximo passo:" e uma frase. Não invente valor nem repita os totais.\n\n' +
+      resumo(id, r.mes) + '\n\nRegras já aplicadas:\n' + r.vereditos.map(x => `[${x.tipo}] ${x.texto}`).join('\n');
+    const chave = crypto.createHash('sha1').update(pedido).digest('hex');
+    const arq = path.join(e.pasta, 'relatorios', `parecer-${r.mes}.json`);
+    try { const g = JSON.parse(fs.readFileSync(arq, 'utf8')); if (g.chave === chave) return Promise.resolve(g.texto); } catch (x) { /* ainda não há */ }
+    if (escrevendo.has(chave)) return escrevendo.get(chave);
+    const promessa = new Promise((ok, erro) => {
+      const p = spawn(claudeBin, ['-p', '--output-format', 'json', '--model', 'sonnet', '--effort', 'low',
+        '--setting-sources', 'project,local', '--strict-mcp-config', '--disable-slash-commands', '--tools', ''],
+        { cwd: e.pasta, stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true });
+      let s = '';
+      const prazo = setTimeout(() => p.kill(), 90000);
+      p.stdout.setEncoding('utf8');
+      p.stdout.on('data', d => s += d);
+      p.stdin.on('error', () => {});
+      p.on('error', x => { clearTimeout(prazo); erro(x); });
+      p.on('close', () => {
+        clearTimeout(prazo);
+        let j = null;
+        try { j = JSON.parse(s); } catch (x) { /* sem saída */ }
+        if (!j || j.is_error || !j.result) return erro(new Error('o parecer não saiu; tente de novo'));
+        fs.writeFileSync(arq, JSON.stringify({ chave, texto: j.result }));
+        ok(j.result);
+      });
+      p.stdin.end(pedido, 'utf8');
+    }).finally(() => escrevendo.delete(chave));
+    escrevendo.set(chave, promessa);
+    return promessa;
   }
 
   /* ---------------- certificado A1 ---------------- */
@@ -409,5 +498,5 @@ module.exports = function (raiz, claudeBin = 'claude') {
     }, 10 * 60000).unref();
   }
 
-  return { listar: ler, lerCartao, remover, salvar, receber, apurar, guardarCertificado, tirarCertificado, buscar, agendar, lerXml, abrirZip, envelope };
+  return { listar: ler, resumo, parecer, lerCartao, remover, salvar, receber, apurar, guardarCertificado, tirarCertificado, buscar, agendar, lerXml, abrirZip, envelope };
 };

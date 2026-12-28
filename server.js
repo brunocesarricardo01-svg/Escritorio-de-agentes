@@ -715,8 +715,20 @@ function alvoDe(id) {
     (s ? '"' + s.nome + '"' : '') + ': investigue os arquivos dele quando a pergunta for sobre ele.\n\n' +
     time.map(a => '- ' + a.name + ' (' + a.role + ')' + (a.desc ? ': ' + a.desc : '') +
       (a.skillFull ? '\n  ' + String(a.skillFull).slice(0, 600) : '')).join('\n')).slice(0, 8000);
-  return { s, papel };
+  const emp = /^emp-(\d{14})$/.exec(projeto || padrao || '');
+  let dados = '';
+  if (emp) {
+    try {
+      dados = '\n\nNÚMEROS JÁ APURADOS PELO ESCRITÓRIO (use-os direto; só abra um XML se a pergunta for sobre ' +
+        'uma nota ou item específico):\n' + EMPRESAS.resumo(emp[1]);
+    } catch (e) { /* sem resumo: o agente lê a pasta */ }
+  }
+  return { s, papel: papel + dados + RITMO };
 }
+
+const RITMO = '\n\nRITMO DE ESCRITÓRIO: responda já, sem plano, sem anunciar o que vai fazer e sem pré-análise. ' +
+  'Comece pela conclusão. No máximo 200 palavras, em tópicos curtos. Separe o que é certo do que falta conferir ' +
+  'e termine com a próxima ação. Só se alongue se pedirem detalhe.';
 
 /* ---- prints e PDFs mandados na conversa ---- */
 const ANEXOS = path.join(ROOT, 'data', 'anexos');
@@ -745,8 +757,14 @@ function perguntar(id, texto, modo, anexos) {
 
   // -p sem valor lê o prompt da entrada padrão: a pergunta nunca passa
   // pela linha de comando, então não precisa de escape nenhum
-  const args = ['-p', '--output-format', 'json',
-                '--permission-mode', modo === 'resolver' ? 'acceptEdits' : 'plan',
+  // Só as configurações do projeto: o esforço máximo, os plugins e os
+  // conectores do usuário deixavam cada resposta com minutos de espera.
+  const resolver = modo === 'resolver';
+  const args = ['-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages',
+                '--model', 'sonnet', '--effort', resolver ? 'medium' : 'low',
+                '--setting-sources', 'project,local', '--strict-mcp-config', '--disable-slash-commands',
+                '--tools', resolver ? 'Read,Glob,Grep,Edit,Write' : 'Read,Glob,Grep',
+                '--permission-mode', resolver ? 'acceptEdits' : 'default',
                 '--append-system-prompt', papel];
   if (c.sessionId) args.push('--resume', c.sessionId);
 
@@ -762,7 +780,8 @@ function perguntar(id, texto, modo, anexos) {
   c.rodando = true; c.erro = null;
   c.historico.push({ quem: 'voce', texto, anexos: arquivos.length, quando: Date.now() });
 
-  let saida = '', erroSaida = '';
+  let resto = '', erroSaida = '', j = null;
+  c.parcial = ''; c.passo = ''; c.desde = Date.now(); c.parada = false;
   const proc = spawn(CLAUDE_BIN, args, {
     cwd: s.pasta,
     env: process.env,
@@ -777,17 +796,37 @@ function perguntar(id, texto, modo, anexos) {
     c.erro = 'demorou demais e foi interrompido';
   }, LIMITE_CONVERSA);
 
-  proc.stdout.on('data', d => { saida += d; });
+  /* uma linha JSON por acontecimento: texto saindo, arquivo sendo aberto, fim */
+  const ler = linha => {
+    let m;
+    try { m = JSON.parse(linha); } catch (e) { return; }
+    if (m.type === 'result') { j = m; return; }
+    const ev = m.type === 'stream_event' && m.event;
+    if (!ev) return;
+    if (ev.type === 'content_block_delta' && ev.delta.type === 'text_delta') { c.parcial += ev.delta.text; c.passo = ''; }
+    else if (ev.type === 'content_block_start' && ev.content_block.type === 'tool_use') { c.passo = 'abrindo arquivos'; c.parcial = ''; }
+  };
+  proc.stdout.setEncoding('utf8');
+  proc.stdout.on('data', d => {
+    const partes = (resto + d).split('\n');
+    resto = partes.pop();
+    partes.forEach(ler);
+  });
   proc.stderr.on('data', d => { erroSaida += d; });
   proc.on('error', e => { c.erro = 'não consegui executar o claude: ' + e.message; });
-  proc.on('exit', () => {
+  proc.on('close', () => {
     clearTimeout(prazo);
+    ler(resto);
     c.rodando = false; c.proc = null;
-    let j = null;
-    try { j = JSON.parse(saida); } catch (e) { /* saída não era JSON */ }
+    if (c.parada) {
+      if (c.parcial) c.historico.push({ quem: 'agente', texto: c.parcial + '\n\n(interrompido)', quando: Date.now(), modo });
+      c.parcial = '';
+      return;
+    }
 
     if (j && j.session_id) c.sessionId = j.session_id;
-    const resposta = j ? String(j.result || '') : (saida || erroSaida || '(sem resposta)');
+    const resposta = j ? String(j.result || '') : (c.parcial || erroSaida || '(sem resposta)');
+    c.parcial = '';
 
     if (/not logged in|please run \/login/i.test(resposta)) {
       c.precisaLogin = true;
@@ -811,9 +850,16 @@ function perguntar(id, texto, modo, anexos) {
 function estadoConversa(id) {
   const c = conversaDe(id);
   return {
-    rodando: c.rodando, erro: c.erro, precisaLogin: !!c.precisaLogin,
+    rodando: c.rodando, parcial: c.parcial || '', passo: c.passo || '',
+    segundos: c.rodando ? Math.round((Date.now() - c.desde) / 1000) : 0, erro: c.erro, precisaLogin: !!c.precisaLogin,
     temSessao: !!c.sessionId, historico: c.historico
   };
+}
+
+function pararConversa(id) {
+  const c = conversaDe(id);
+  if (c.proc) { c.parada = true; try { c.proc.kill(); } catch (e) { /* já morreu */ } }
+  return { ok: true };
 }
 
 function esquecerConversa(id) {
@@ -1053,7 +1099,7 @@ const servidor = http.createServer(async (req, res) => {
   }
 
   /* ---- empresas: XML, apuração, certificado e busca de notas ---- */
-  const me = rota.match(/^\/api\/empresas(?:\/(\d{14})\/(xml|apuracao|certificado|buscar|tirar))?$/);
+  const me = rota.match(/^\/api\/empresas(?:\/(\d{14})\/(xml|apuracao|certificado|buscar|tirar|parecer))?$/);
   if (me) {
     const [, cnpj, acao] = me;
     const responder = async fn => {
@@ -1061,6 +1107,7 @@ const servidor = http.createServer(async (req, res) => {
       catch (e) { json(res, 200, { ok: false, motivo: e.message }); }
     };
     if (req.method === 'GET' && !cnpj) return responder(() => ({ empresas: EMPRESAS.listar() }));
+    if (req.method === 'GET' && acao === 'parecer') return responder(async () => ({ texto: await EMPRESAS.parecer(cnpj, /^\d{4}-\d{2}$/.test(url.searchParams.get('mes') || '') ? url.searchParams.get('mes') : '') }));
     if (req.method === 'GET' && acao === 'apuracao') return responder(() => ({ apuracao: EMPRESAS.apurar(cnpj, /^\d{4}-\d{2}$/.test(url.searchParams.get('mes') || '') ? url.searchParams.get('mes') : '') }));
     // certificado e senha só entram pelo próprio computador, nunca pela rede
     if (acao === 'certificado' && !/^(::1|::ffff:127\.|127\.)/.test(req.socket.remoteAddress || ''))
@@ -1137,10 +1184,11 @@ const servidor = http.createServer(async (req, res) => {
     if (req.method !== 'POST') return json(res, 405, { ok: false, motivo: 'use POST' });
     return json(res, 200, acao === 'ligar' ? await ligar(id) : desligar(id));
   }
-  const mc = rota.match(/^\/api\/agentes\/([a-z0-9_-]+)\/(chat|limpar)$/i);
+  const mc = rota.match(/^\/api\/agentes\/([a-z0-9_-]+)\/(chat|limpar|parar)$/i);
   if (mc) {
     const [, id, acao] = mc;
     if (acao === 'limpar') return json(res, 200, esquecerConversa(id));
+    if (acao === 'parar') return json(res, 200, pararConversa(id));
     if (req.method === 'GET') return json(res, 200, estadoConversa(id));
     let corpo = '';
     req.on('data', d => { corpo += d; if (corpo.length > 45e6) req.destroy(); });   // 4 anexos de 8 MB em base64

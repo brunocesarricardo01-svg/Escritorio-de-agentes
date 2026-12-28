@@ -551,3 +551,11 @@ button{font-family:inherit;color:inherit}
 .cad details{margin:0 2px 12px;font-size:13px}
 .cad summary{cursor:pointer;color:var(--txt-dim)}
 @media (max-width:620px){.cad-opcoes{grid-template-columns:1fr 1fr}.cad-grade{grid-template-columns:1fr}}
+
+/* ---------- veredito e parecer ---------- */
+.vd p{margin:0 0 6px;padding:8px 10px;border-radius:9px;font-size:13px;border-left:4px solid var(--line);background:var(--panel-2)}
+.vd p b{margin-right:6px;white-space:nowrap}
+.vd .pode{border-left-color:var(--ok)}
+.vd .nao{border-left-color:#9b1c31}
+.vd .falta,.vd .conferir{border-left-color:var(--warn)}
+.vd-parecer{white-space:pre-wrap;font-size:13px;line-height:1.45;border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0 12px;background:#fff}

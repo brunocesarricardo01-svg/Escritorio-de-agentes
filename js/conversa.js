@@ -12,7 +12,7 @@
    =========================================================== */
 const CONVERSA = (() => {
 
-  let id = null, quem = null, nome = 'Agente', modo = 'investigar', timer = null;
+  let id = null, quem = null, nome = 'Agente', modo = 'investigar', timer = null, rapido = null;
   let anexos = [];                 // { nome, dados (data URL) }
   let enviando = false, ultimoHtml = '';
   let ouvir = false, falado = null; // ler respostas em voz alta
@@ -89,6 +89,7 @@ const CONVERSA = (() => {
   function fechar() {
     el.painel().classList.add('hidden');
     clearInterval(timer);
+    clearInterval(rapido);
     pararMic();
     if ('speechSynthesis' in window) speechSynthesis.cancel();
   }
@@ -134,7 +135,11 @@ const CONVERSA = (() => {
     } else if (e.erro) {
       html += `<div class="cv-msg sistema">${esc(e.erro)}</div>`;
     }
-    if (e.rodando) html += `<div class="cv-pensando"><i></i>pensando… pode levar um ou dois minutos</div>`;
+    if (e.rodando) {
+      if (e.parcial) html += `<div class="cv-msg agente"><span class="qm">${esc(nome)}</span>${formata(e.parcial)}</div>`;
+      html += `<div class="cv-pensando"><i></i>${esc(e.passo || (e.parcial ? 'escrevendo' : 'pensando'))}… ${e.segundos || 0}s
+        <button class="mini" data-parar>■ parar</button></div>`;
+    }
     if (!html) {
       html = `<div class="cv-msg sistema">Falando com <b>${esc(nome)}</b>. Digite, clique em 🎤 para ditar,
         ou cole um print com Ctrl+V.</div>`;
@@ -145,6 +150,9 @@ const CONVERSA = (() => {
       c.innerHTML = ultimoHtml = html;
       if (nofim) c.scrollTop = c.scrollHeight;
     }
+
+    clearInterval(rapido);
+    rapido = e.rodando ? setInterval(atualizar, 700) : null;
 
     const travado = enviando || e.rodando || semLogin || semClaude;
     el.enviar().disabled = travado;
@@ -237,6 +245,11 @@ const CONVERSA = (() => {
 
   function ligarEventos() {
     el.enviar().addEventListener('click', enviar);
+    el.linhas().addEventListener('click', async ev => {
+      if (!ev.target.closest('[data-parar]')) return;
+      try { await fetch(`/api/agentes/${id}/parar`, { method: 'POST' }); } catch (e) {}
+      atualizar();
+    });
     el.texto().addEventListener('keydown', e => {
       if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviar(); }
     });

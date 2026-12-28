@@ -170,14 +170,17 @@
 
       <h4>2. Apuração</h4>
       ${r.meses.length ? `<div class="frow"><label>Mês</label><select id="em-mes">${r.meses.map(m =>
-        `<option ${m === r.mes ? 'selected' : ''}>${m}</option>`).join('')}</select></div>
+        `<option ${m === r.mes ? 'selected' : ''}>${m}</option>`).join('')}</select></div>` : ''}
+      ${(r.vereditos || []).length ? `<div class="vd">${r.vereditos.map(x => `<p class="${x.tipo}"><b>${
+        { pode: '✅ Pode', nao: '⛔ Não pode', falta: '❗ Falta', conferir: '🔎 Conferir' }[x.tipo]}</b> ${esc(x.texto)}</p>`).join('')}</div>` : ''}
+      ${r.meses.length ? '<div class="vd-parecer" id="em-parecer">Escrevendo o parecer do setor de Tributos…</div>' : ''}
+      ${r.meses.length ? `
         ${linha('Notas de venda', r.notasVenda)}${linha('Receita de vendas', reais(r.receita))}
         ${linha('Devoluções', reais(r.devolucoes))}${linha('Receita líquida', reais(r.receitaLiquida))}
         ${linha('Compras', r.notasCompra + ' · ' + reais(r.compras))}
         ${linha('Vendas com ICMS-ST', reais(r.receitaComSt))}${linha('Possível monofásico', reais(r.receitaMonofasica))}
         ${r.das ? linha(`DAS estimado (${r.das.aliquotaEfetiva}%)`, reais(r.das.valor)) : ''}
-        ${r.avisos.map(x => `<p class="hint">⚠️ ${esc(x)}</p>`).join('')}
-        <button class="btn primary wide" id="em-analisar">💬 Ver possibilidades fiscais com o setor de Tributos</button>`
+        <button class="btn primary wide" id="em-analisar">💬 Tirar dúvida com o setor de Tributos</button>`
         : '<p class="hint">Nenhuma nota ainda.</p>'}
 
       <h4>3. Buscar notas de compra na Sefaz</h4>
@@ -196,6 +199,14 @@
       <button class="btn wide ghost" id="em-tirar">Tirar da lista (a pasta continua)</button>`);
 
     const erro = t => { $('#em-erro').textContent = t; };
+
+    // o parecer chega sozinho, alguns segundos depois dos números
+    const caixa = $('#em-parecer');
+    if (caixa) api(`/${id}/parecer?mes=${r.mes}`).then(x => {
+      caixa.innerHTML = x.ok && x.texto
+        ? esc(x.texto).replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>').replace(/^#+\s*/gm, '')
+        : esc(x.ok ? 'Sem notas neste mês para analisar.' : (x.motivo || 'reinicie o escritório'));
+    });
     const refazer = async () => { await carregar(); rotina(id, $('#em-mes') ? $('#em-mes').value : ''); };
 
     async function subir(arquivos) {
@@ -229,7 +240,7 @@
       localStorage.setItem('projeto:setor-fiscal', 'emp-' + id);
       $('#modal').classList.add('hidden');
       __escritorio.abrirSetor('fiscal');
-      $('#cv-texto').value = `Leia relatorios/apuracao-${r.mes}.md e os XMLs desta empresa e aponte as possibilidades fiscais: segregação de monofásico e ICMS-ST, enquadramento de anexo, comparação de regime e riscos. Diga o que é certo e o que precisa conferir.`;
+      $('#cv-texto').value = `Quais as possibilidades fiscais e os riscos de ${r.mes}?`;
     });
     em('#em-cert', 'click', async () => {
       const f = $('#em-pfx').files[0];
