@@ -662,6 +662,7 @@ function conversaDe(id) {
 }
 
 const EMPRESAS = require('./empresas')(ROOT, CLAUDE_BIN);
+const RH = require('./rh')(ROOT);
 const NIBO = require('./nibo')(ROOT, CLAUDE_BIN, EMPRESAS, (t, x) => AVISOS.avisar(t, x, 'normal').catch(() => {}));
 // Uma chave de API esquecida nas variáveis do Windows passa na frente da
 // assinatura do Claude e derruba toda conversa com erro 401.
@@ -976,6 +977,25 @@ const servidor = http.createServer(async (req, res) => {
   }
 
   /* ---- API ---- */
+  if (rota === '/api/rh' || rota.startsWith('/api/rh/')) {
+    // salário e CPF: só neste computador
+    if (!/^(::1|127\.0\.0\.1|::ffff:127\.0\.0\.1)$/.test(req.socket.remoteAddress) || req.headers['x-forwarded-for'])
+      return json(res, 200, { ok: false, motivo: 'o RH só abre no computador do escritório (http://127.0.0.1:4321)' });
+    const responder = fn => { try { json(res, 200, { ok: true, ...fn() }); } catch (e) { json(res, 200, { ok: false, motivo: e.message }); } };
+    if (rota === '/api/rh' && req.method === 'GET') {
+      const mes = url.searchParams.get('mes') || '';
+      return responder(() => RH.estado(/^\d{4}-\d{2}$/.test(mes) ? mes : '2026-11'));
+    }
+    if (req.method !== 'POST') return json(res, 405, { ok: false, motivo: 'use POST' });
+    let corpo = '';
+    req.on('data', d => { corpo += d; if (corpo.length > 1e5) req.destroy(); });
+    return req.on('end', () => responder(() => {
+      const b = JSON.parse(corpo || '{}');
+      if (rota === '/api/rh/salvar') return { id: RH.salvar(b) };
+      if (rota === '/api/rh/lancar') { RH.lancar(b.id, b.mes, b); return {}; }
+      throw new Error('rota desconhecida');
+    }));
+  }
   if (rota === '/api/entregas' && req.method === 'GET') return json(res, 200, { ok: true, ...NIBO.estado() });
   if (rota === '/api/entregas/atualizar' && req.method === 'POST') { NIBO.atualizar(); return json(res, 200, { ok: true }); }
   if (rota === '/api/avisos' && req.method === 'GET') return json(res, 200, AVISOS.publico());

@@ -236,7 +236,7 @@ module.exports = function (raiz, claudeBin = 'claude') {
     if (!e.regime) diz('falta', 'Informar o regime tributário: sem ele não há cálculo do imposto.');
     if (e.regime === 'simples') {
       if (!e.rbt12) diz('falta', 'Informar a receita dos últimos 12 meses (RBT12) para calcular o DAS.');
-      else if (r.das) diz('pode', 'Calcular o DAS: estimativa de ' + reais(r.das.valor) + ', antes das segregações.');
+      else if (r.das) diz('pode', 'Calcular o DAS: estimativa de ' + reais(r.das.valor) + (r.das.segregado ? ', já com as segregações.' : ', antes das segregações.'));
       if (r.receitaComSt) diz('pode', 'Segregar ' + reais(r.receitaComSt) + ' com ICMS já retido por substituição: esse ICMS sai do DAS.');
       if (r.receitaMonofasica) diz('pode', 'Segregar o PIS/COFINS monofásico na revenda: até ' + reais(r.receitaMonofasica) + ', conferindo o NCM.');
       if (r.compras) diz('nao', 'Tomar crédito de ICMS, PIS ou COFINS sobre as compras: o Simples não permite.');
@@ -257,6 +257,14 @@ module.exports = function (raiz, claudeBin = 'claude') {
     return v;
   }
 
+  /** repartição do Anexo I (LC 123): ST tira o ICMS, monofásico tira PIS e COFINS */
+  function dasAnexoI(r, efetiva, rbt12) {
+    const [icms, cpp] = rbt12 <= 360000 ? [0.34, 0.415] : [0.335, 0.42];
+    const base = r.receitaLiquida, prop = base / r.receita;
+    const partes = [[0.055, 0], [0.035, 0], [0.1274, r.receitaMonofasica], [0.0276, r.receitaMonofasica], [cpp, 0], [icms, r.receitaComSt]];
+    return c2(partes.reduce((s, [parte, fora]) => s + c2((base - fora * prop) * efetiva * parte), 0));
+  }
+
   function apurar(id, mes) {
     const e = achar(id);
     if (!e) throw new Error('empresa não cadastrada');
@@ -272,8 +280,9 @@ module.exports = function (raiz, claudeBin = 'claude') {
       const propria = n.emit === e.cnpj;
       const ehDevolucao = n.itens.some(i => DEVOLUCAO.test(i.cfop));
       if (ehDevolucao) {
-        // devolução de venda: a nota de entrada é nossa, ou é a nota do cliente para nós
-        if ((propria && !n.saida) || (!propria && n.dest === e.cnpj))
+        // devolução de venda: a nota de entrada é nossa, ou a saída do cliente para nós.
+        // Nota de ENTRADA do fornecedor é devolução de compra nossa e não abate venda.
+        if ((propria && !n.saida) || (!propria && n.saida && n.dest === e.cnpj))
           r.devolucoes += n.itens.filter(i => DEVOLUCAO.test(i.cfop)).reduce((s, i) => s + i.valor, 0);
         continue;
       }
@@ -301,7 +310,11 @@ module.exports = function (raiz, claudeBin = 'claude') {
       const [, aliq, deduz] = FAIXAS[e.anexo].find(f => e.rbt12 <= f[0]);
       const efetiva = (e.rbt12 * aliq / 100 - deduz) / e.rbt12;
       r.das = { anexo: e.anexo, aliquotaEfetiva: c2(efetiva * 100), valor: c2(r.receitaLiquida * efetiva) };
-      r.avisos.push('DAS estimado sem abater ST nem monofásico. Confira no PGDAS-D.');
+      if (e.anexo === 'I' && e.rbt12 <= 3600000 && r.receita) {
+        r.das.valor = dasAnexoI(r, efetiva, e.rbt12);
+        r.das.segregado = true;
+        r.avisos.push('DAS estimado já sem o ICMS-ST e o PIS/COFINS monofásico. Confira o NCM e o PGDAS-D.');
+      } else r.avisos.push('DAS estimado sem abater ST nem monofásico. Confira no PGDAS-D.');
       if (e.rbt12 > 3600000) r.avisos.push('Acima do sublimite de R$ 3,6 milhões: ICMS e ISS são recolhidos por fora.');
     }
     if (r.receitaMonofasica) r.avisos.push('Há itens com NCM de possível PIS/COFINS monofásico: confira a segregação.');

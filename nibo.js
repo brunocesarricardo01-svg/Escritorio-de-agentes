@@ -114,6 +114,7 @@ module.exports = (ROOT, claudeBin, EMPRESAS, avisar) => {
       const nosso = r && r.das ? r.das.valor : null;
       return {
         mes, contador: d.valor, nosso, receita: r ? r.receita : null,
+        implicita: nosso == null && r && r.receitaLiquida && d.valor ? Math.round(d.valor / r.receitaLiquida * 10000) / 100 : null,
         motivo: nosso != null ? '' : !r || !r.notasVenda ? 'sem XML de venda neste mês' : 'informe regime e receita de 12 meses'
       };
     });

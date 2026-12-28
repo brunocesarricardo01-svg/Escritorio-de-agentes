@@ -50,7 +50,7 @@
         abertos(x).some(y => y.vencido) ? ' ⚠' : ''}</option>`).join('')}</select>
       <div class="ent-num"><div class="nao"><b>${venc.length}</b>vencidos</div><div class="falta"><b>${perto.length}</b>em 7 dias</div><div><b>${abertos(e).length}</b>em aberto</div></div>
       ${e.comparacao.length ? `<h4>DAS: contador × escritório</h4>${e.comparacao.map(c => `<div class="ent"><div><b>${esc(c.mes.split('-').reverse().join('/'))}</b>
-        <small>${c.nosso == null ? esc(c.motivo) : 'diferença ' + esc(reais(Math.round((c.nosso - c.contador) * 100) / 100))}</small></div>
+        <small>${c.nosso == null ? esc(c.motivo) + (c.implicita ? ` · a guia equivale a ${String(c.implicita).replace('.', ',')}% das vendas` : '') : 'diferença ' + esc(reais(Math.round((c.nosso - c.contador) * 100) / 100))}</small></div>
         <div class="ent-v">${esc(reais(c.contador))}<span>nosso: ${c.nosso == null ? '—' : esc(reais(c.nosso))}</span></div></div>`).join('')}` : ''}
       <div class="filterbar">${[['atencao', 'a pagar'], ['rh', 'RH'], ['todos', 'todos']].map(([v, n]) =>
         `<button class="chip ${v === ver ? 'active' : ''}" data-ver="${v}">${n}</button>`).join('')}</div>
