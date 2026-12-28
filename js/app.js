@@ -493,7 +493,7 @@ function frame(now) {
   // fundo
   if (!bgCache || bgCache.w !== cw || bgCache.h !== ch) {
     const g = ctx.createRadialGradient(cw / 2, ch * .42, 40, cw / 2, ch * .42, Math.max(cw, ch) * .8);
-    g.addColorStop(0, '#fbfbfc'); g.addColorStop(.6, '#eef0f2'); g.addColorStop(1, '#dde0e4');
+    g.addColorStop(0, '#FBF9F4'); g.addColorStop(.6, '#F1ECE0'); g.addColorStop(1, '#E6DECB');
     bgCache = { g, w: cw, h: ch };
   }
   ctx.fillStyle = bgCache.g; ctx.fillRect(0, 0, cw, ch);

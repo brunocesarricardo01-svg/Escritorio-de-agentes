@@ -3,27 +3,29 @@
    troque as cores aqui para dar a cara da sua empresa
    =========================================================== */
 :root{
-  /* escritório sóbrio: branco, preto, cinza — sem neon roxo/ciano */
-  --bg:        #f3f4f6;
-  --bg-2:      #ffffff;
-  --panel:     #ffffff;
-  --panel-2:   #f7f8f9;
-  --line:      #e2e4e8;
-  --txt:       #17181c;
-  --txt-dim:   #6b6e73;
+  /* marca GFI: Midnight #102A2B, Deep Emerald #006B5E, Champagne #D8C49A, Warm Ivory #F5F2EA */
+  --gfi-midnight: #102A2B;
+  --gfi-champagne:#D8C49A;
+  --bg:        #F5F2EA;
+  --bg-2:      #FFFDF9;
+  --panel:     #FFFDF9;
+  --panel-2:   #F5F2EA;
+  --line:      #E5DCC8;
+  --txt:       #102A2B;
+  --txt-dim:   #5B6E6C;
 
-  --acc-1:    #17181c;
-  --acc-2:    #3a3d42;
-  --acc-3:    #6b6e73;
-  --alt-1:    #17181c;
-  --alt-2:    #44474c;
+  --acc-1:    #006B5E;
+  --acc-2:    #0A4F47;
+  --acc-3:    #5B6E6C;
+  --alt-1:    #102A2B;
+  --alt-2:    #006B5E;
 
-  --ok:        #1a8a52;
+  --ok:        #0F8A5F;
   --warn:      #b5790a;
   --off:       #8a8d91;
 
-  --tx3:       #6b6e73;
-  --card:      #f7f8f9;
+  --tx3:       #5B6E6C;
+  --card:      #F7F4EC;
 
   --r:         12px;
   --shadow:    0 14px 38px rgba(20,22,26,.12);
@@ -510,7 +512,7 @@ button{font-family:inherit;color:inherit}
 .grupo .cor{width:9px;height:9px;border-radius:3px}
 .grupo em{font-style:normal;margin-left:auto}
 .grupo .mini{text-transform:none;letter-spacing:0;padding:4px 8px;font-size:11px}
-.grupo.destaque b{color:#9b1c31}
+.grupo.destaque b{color:#006B5E}
 #team-list .card{flex-shrink:0}
 #team-list .card::before{display:none}
 .card .falar{width:34px;height:34px;flex:0 0 34px;border-radius:50%;border:1px solid var(--line);background:var(--panel-2);cursor:pointer}
@@ -518,14 +520,14 @@ button{font-family:inherit;color:inherit}
 .ponto{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--off);margin-right:5px}
 .ponto.trabalhando,.ponto.reuniao{background:var(--ok)}
 .ponto.descanso{background:var(--warn)}
-.tag.vaga{background:#9b1c31;color:#fff}
+.tag.vaga{background:#006B5E;color:#fff}
 
 /* ---------- cadastro de empresa ---------- */
 .modal-card:has(.cad){width:min(680px,94vw)}
 .cad h2{margin:0 0 12px}
 .cad section{border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px;background:#fff}
 .cad-titulo{display:flex;align-items:center;gap:9px;margin-bottom:10px}
-.cad-titulo i{width:22px;height:22px;border-radius:50%;background:#9b1c31;color:#fff;font:700 12px var(--f-ui);display:flex;align-items:center;justify-content:center}
+.cad-titulo i{width:22px;height:22px;border-radius:50%;background:#006B5E;color:#fff;font:700 12px var(--f-ui);display:flex;align-items:center;justify-content:center}
 .cad-titulo small{margin-left:auto;color:var(--txt-dim);font-size:12px}
 .cad-grade{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
 .cad-grade.hidden{display:none}
@@ -535,7 +537,7 @@ button{font-family:inherit;color:inherit}
 .cad-solta span{font-size:24px}
 .cad-solta b{display:block;font-size:14px;word-break:break-all}
 .cad-solta small{color:var(--txt-dim);font-size:12px}
-.cad-solta:hover,.cad-solta.sobre{border-color:#9b1c31}
+.cad-solta:hover,.cad-solta.sobre{border-color:#006B5E}
 .cad-solta.cheia{border-style:solid;border-color:var(--ok);background:rgba(26,138,82,.06)}
 .cad-status{font-size:12.5px;margin:8px 0 0}
 .cad-status:empty{display:none}
@@ -655,3 +657,24 @@ a.btn.wide{display:block;text-align:center;text-decoration:none;box-sizing:borde
 #ges-painel .ges-analise{font-size:14px;max-width:900px}
 .ges-copia{margin-top:9px;border:1px solid var(--line);background:var(--panel-2);border-radius:8px;padding:5px 10px;font:600 12.5px var(--f-ui);cursor:pointer}
 .ges-copia:hover{background:#eceef1}
+
+/* ===================== MARCA GFI ===================== */
+#topbar{background:linear-gradient(100deg,#102A2B 0%,#0D3A36 70%,#006B5E 140%);border-bottom-color:transparent;color:#F5F2EA}
+#topbar::after{background:var(--gfi-champagne)}
+#topbar .brand .bolt{width:34px;height:34px}
+#topbar .brand .bolt path{fill:revert-layer}
+#topbar .brand .bolt path:first-child{fill:#00BFA0}
+#topbar .brand .bolt path:last-child{fill:#0FA488}
+#topbar .brand-txt strong,#topbar #clock{color:#FFFFFF}
+#topbar .brand-txt span,#topbar #shift{color:var(--gfi-champagne)}
+#topbar .clockbox{border-color:rgba(216,196,154,.35)}
+#topbar .stat{background:rgba(245,242,234,.08);border-color:rgba(216,196,154,.3)}
+#topbar .stat span{color:#C9D6D2}
+#topbar .stat.working b{color:#3ED9B2} #topbar .stat.idle b{color:var(--gfi-champagne)} #topbar .stat.off b{color:#9DB0AD}
+#topbar .btn{background:rgba(245,242,234,.08);border-color:rgba(216,196,154,.35);color:#F5F2EA}
+#topbar .btn:hover{background:rgba(245,242,234,.18);border-color:var(--gfi-champagne)}
+#topbar .btn.primary{background:var(--gfi-champagne);border-color:var(--gfi-champagne);color:#102A2B}
+#stage{background:radial-gradient(1100px 620px at 50% 40%,#FBF9F4 0%,#F1ECE0 62%,#E6DECB 100%)}
+.flbtn.on{background:#006B5E;border-color:#006B5E}
+.btn:hover{background:#EFE9DB;border-color:var(--gfi-champagne)}
+.flbtn:hover{background:#EFE9DB;border-color:var(--gfi-champagne)}

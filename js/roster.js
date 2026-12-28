@@ -13,9 +13,9 @@ const ROSTER = (() => {
      placas/piso em world.js), e cada depto tem sua própria chance de
      blazer — Societário/Planejamento mais de terno, o resto mais variado. */
   const DEPT_ACCENT = {
-    fiscal: '#9b1c31', planejamento: '#1f6f63', societario: '#6b4a30',
-    pessoal: '#b8620a', contabil: '#2b2d31', relacionamento: '#1f5fd0',
-    diretoria: '#17181c'
+    fiscal: '#006B5E', planejamento: '#0F8A75', societario: '#6b4a30',
+    pessoal: '#9C7A3C', contabil: '#102A2B', relacionamento: '#1F5F6B',
+    diretoria: '#102A2B'
   };
   const BLAZER_CHANCE = { societario: 7, planejamento: 6, diretoria: 8 };  // em 10
   function deptHints(dept, key) {
