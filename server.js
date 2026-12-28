@@ -663,6 +663,7 @@ function conversaDe(id) {
 
 const EMPRESAS = require('./empresas')(ROOT, CLAUDE_BIN);
 const RH = require('./rh')(ROOT);
+const ESPELHO = require('./espelho')(ROOT, EMPRESAS);
 const NIBO = require('./nibo')(ROOT, CLAUDE_BIN, EMPRESAS, (t, x) => AVISOS.avisar(t, x, 'normal').catch(() => {}));
 // Uma chave de API esquecida nas variáveis do Windows passa na frente da
 // assinatura do Claude e derruba toda conversa com erro 401.
@@ -995,6 +996,18 @@ const servidor = http.createServer(async (req, res) => {
       if (rota === '/api/rh/lancar') { RH.lancar(b.id, b.mes, b); return {}; }
       throw new Error('rota desconhecida');
     }));
+  }
+  if (rota === '/api/espelho/importar' && req.method === 'POST') {
+    try { return json(res, 200, { ok: true, ...ESPELHO.importar() }); }
+    catch (e) { return json(res, 200, { ok: false, motivo: e.message }); }
+  }
+  const mesp = rota.match(/^\/api\/espelho\/(\d{14})$/);
+  if (mesp) {
+    const responder = fn => { try { json(res, 200, { ok: true, ...fn() }); } catch (e) { json(res, 200, { ok: false, motivo: e.message }); } };
+    if (req.method === 'GET') return responder(() => ESPELHO.ano(mesp[1], Number(url.searchParams.get('ano')) || 2026));
+    let corpo = '';
+    req.on('data', d => { corpo += d; if (corpo.length > 1e4) req.destroy(); });
+    return req.on('end', () => responder(() => { const b = JSON.parse(corpo || '{}'); ESPELHO.guardar(mesp[1], b.mes, b.rbt12); return {}; }));
   }
   if (rota === '/api/entregas' && req.method === 'GET') return json(res, 200, { ok: true, ...NIBO.estado() });
   if (rota === '/api/entregas/atualizar' && req.method === 'POST') { NIBO.atualizar(); return json(res, 200, { ok: true }); }

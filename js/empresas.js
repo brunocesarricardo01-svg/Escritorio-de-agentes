@@ -32,6 +32,7 @@
         <div class="top"><div class="emo">🏢</div><div class="nm">${esc(e.nome)}</div></div>
         <p class="desc">CNPJ ${esc(e.cnpj)} · ${esc(e.regime || 'regime a informar')} · ${e.temCert ? '🔐 certificado ok' : 'sem certificado'}${e.auto ? ' · busca automática' : ''}</p>
         <button class="btn primary wide" data-abrir="${esc(e.id)}">Abrir rotina fiscal</button>
+        <button class="btn wide" data-espelho="${esc(e.id)}">📆 Espelho do ano</button>
       </div>`).join('') + '<button class="btn wide" id="emp-nova">＋ Nova empresa</button>';
   }
 

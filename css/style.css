@@ -584,3 +584,12 @@ button{font-family:inherit;color:inherit}
 .rh-hol{width:100%;border-collapse:collapse;font-size:12.5px;margin:8px 0}
 .rh-hol td,.rh-hol th{border-bottom:1px solid var(--line);padding:4px 6px;text-align:left}
 .rh-hol .tot td{font-weight:700}
+
+/* ---------- espelho do ano ---------- */
+.esp{width:100%;border-collapse:collapse;font-size:12px;margin:8px 0}
+.esp td,.esp th{border-bottom:1px solid var(--line);padding:5px 4px;text-align:right;white-space:nowrap}
+.esp td:first-child,.esp th:first-child{text-align:left}
+.esp tr[data-mes]{cursor:pointer}
+.esp .confere{color:var(--ok);font-weight:700}
+.esp .diverge{color:#9b1c31;font-weight:700}
+.esp-rola{overflow-x:auto}

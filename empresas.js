@@ -261,18 +261,26 @@ module.exports = function (raiz, claudeBin = 'claude') {
   function dasAnexoI(r, efetiva, rbt12) {
     const [icms, cpp] = rbt12 <= 360000 ? [0.34, 0.415] : [0.335, 0.42];
     const base = r.receitaLiquida, prop = base / r.receita;
-    const partes = [[0.055, 0], [0.035, 0], [0.1274, r.receitaMonofasica], [0.0276, r.receitaMonofasica], [cpp, 0], [icms, r.receitaComSt]];
-    return c2(partes.reduce((s, [parte, fora]) => s + c2((base - fora * prop) * efetiva * parte), 0));
+    const partes = [['1001', 'IRPJ', 0.055, 0], ['1002', 'CSLL', 0.035, 0], ['1004', 'COFINS', 0.1274, r.receitaMonofasica],
+      ['1005', 'PIS', 0.0276, r.receitaMonofasica], ['1006', 'INSS (CPP)', cpp, 0], ['1007', 'ICMS', icms, r.receitaComSt]];
+    return partes.map(([codigo, nome, parte, fora]) => ({ codigo, nome, valor: c2((base - fora * prop) * efetiva * parte) }));
   }
 
-  function apurar(id, mes) {
-    const e = achar(id);
-    if (!e) throw new Error('empresa não cadastrada');
+  function apurar(id, mes, rbt12) {
+    const cadastro = achar(id);
+    if (!cadastro) throw new Error('empresa não cadastrada');
+    let e = cadastro;
     const todas = notasDe(e);
     const meses = [...new Set(todas.map(n => n.mes))].sort().reverse();
     mes = mes || meses[0] || new Date().toISOString().slice(0, 7);
+    // RBT12 vale por mês: o informado agora, o guardado no espelho do ano, ou o do cadastro
+    let doMes = {};
+    try { doMes = JSON.parse(fs.readFileSync(path.join(raiz, 'data', 'espelho.json'), 'utf8'))[cadastro.id][mes] || {}; }
+    catch (x) { if (x.code !== 'ENOENT' && !(x instanceof TypeError)) throw x; }   // nada guardado para este mês
+    e = { ...cadastro, rbt12: rbt12 || doMes.rbt12 || cadastro.rbt12 };
+    const origem = e.rbt12 === doMes.rbt12 ? doMes.origem : '';
     const r = {
-      empresa: e.nome, cnpj: e.cnpj, regime: e.regime, mes, meses,
+      empresa: e.nome, cnpj: e.cnpj, regime: e.regime, mes, meses, rbt12: e.rbt12 || 0, rbt12Origem: origem,
       notasVenda: 0, notasCompra: 0, receita: 0, devolucoes: 0, compras: 0,
       receitaComSt: 0, receitaMonofasica: 0, grupos: {}, porCfop: {}, outrasSaidas: {}, avisos: []
     };
@@ -311,7 +319,8 @@ module.exports = function (raiz, claudeBin = 'claude') {
       const efetiva = (e.rbt12 * aliq / 100 - deduz) / e.rbt12;
       r.das = { anexo: e.anexo, aliquotaEfetiva: c2(efetiva * 100), valor: c2(r.receitaLiquida * efetiva) };
       if (e.anexo === 'I' && e.rbt12 <= 3600000 && r.receita) {
-        r.das.valor = dasAnexoI(r, efetiva, e.rbt12);
+        r.das.composicao = dasAnexoI(r, efetiva, e.rbt12);
+        r.das.valor = c2(r.das.composicao.reduce((s, x) => s + x.valor, 0));
         r.das.segregado = true;
         r.avisos.push('DAS estimado já sem o ICMS-ST e o PIS/COFINS monofásico. Confira o NCM e o PGDAS-D.');
       } else r.avisos.push('DAS estimado sem abater ST nem monofásico. Confira no PGDAS-D.');
@@ -320,7 +329,9 @@ module.exports = function (raiz, claudeBin = 'claude') {
     if (r.receitaMonofasica) r.avisos.push('Há itens com NCM de possível PIS/COFINS monofásico: confira a segregação.');
     if (r.receitaComSt) r.avisos.push('Há vendas com ICMS já retido por substituição tributária: confira a segregação.');
 
+    if (/estimado/.test(origem)) r.avisos.push('A receita de 12 meses deste mês é uma estimativa (' + origem + '): confirme no PGDAS-D.');
     r.vereditos = vereditos(e, r);
+    if (/estimado/.test(origem)) r.vereditos.unshift({ tipo: 'conferir', texto: 'RBT12 ' + origem + ': o DAS bate por construção até o PGDAS-D confirmar.' });
     const reais = v => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
     const md = [`# Apuração ${mes} — ${e.nome} (${e.cnpj})`, `Regime: ${e.regime || 'não informado'}${e.regime === 'simples' ? ' · Anexo ' + e.anexo : ''} · RBT12: ${reais(e.rbt12)}`, '',
       `- Notas de venda: ${r.notasVenda}`, `- Receita de vendas: ${reais(r.receita)}`, `- Devoluções: ${reais(r.devolucoes)}`,
@@ -342,7 +353,7 @@ module.exports = function (raiz, claudeBin = 'claude') {
     if (!e) return '';
     const primeiro = apurar(id, qual);
     const linhas = [`EMPRESA: ${e.nome}, CNPJ ${e.cnpj}, ${e.uf}. Regime: ${e.regime || 'NÃO INFORMADO'}` +
-      (e.regime === 'simples' ? `, anexo ${e.anexo}` : '') + `. Receita 12 meses (RBT12): ${e.rbt12 || 'NÃO INFORMADA'}.`,
+      (e.regime === 'simples' ? `, anexo ${e.anexo}` : '') + `. Receita 12 meses (RBT12): ${primeiro.rbt12 || 'NÃO INFORMADA'}${primeiro.rbt12Origem ? ' (' + primeiro.rbt12Origem + ')' : ''}.`,
       `Certificado: ${e.temCert ? 'sim' : 'não'}. Última busca na Sefaz: ${e.ultimoResultado || 'nenhuma'}.`];
     for (const mes of [primeiro.mes, ...primeiro.meses.filter(m => m !== primeiro.mes)].slice(0, 4)) {
       const r = mes === primeiro.mes ? primeiro : apurar(id, mes);
