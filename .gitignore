@@ -9,3 +9,6 @@ data/reunioes/
 data/anexos/
 data/certificados/
 data/rh/
+
+# link pessoal da Central, com chave
+data/central-link.txt
