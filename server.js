@@ -1025,6 +1025,15 @@ function buscaUrl(urlStr, redirecoesRestantes) {
 }
 
 /* fechamento completo (DRE, canais, ressalvas): os dois tokens ficam só aqui */
+function linkDaCentral() {
+  try {
+    const link = fs.readFileSync(path.join(ROOT, 'data', 'central-link.txt'), 'utf8').replace(/^\uFEFF/, '').trim();
+    const chave = link.startsWith('https://script.google.com/') && /[?&]k=([\w-]{16,64})$/.exec(link);
+    if (chave) return LUNARO_URL + '?k=' + chave[1];
+  } catch (e) { /* ainda sem o link */ }
+  return LUNARO_URL;
+}
+
 async function buscaDreLunaro() {
   const s = lerSegredos();
   if (!s.lunaroHubToken || !s.lunaroAdminToken) return { ok: false, motivo: 'faltam os tokens da Central em data/segredos.json' };
@@ -1202,6 +1211,13 @@ const servidor = http.createServer(async (req, res) => {
       json(res, 200, { ok: true, texto: await pontuar(t) });
     });
     return;
+  }
+  if (rota === '/api/central' && req.method === 'GET') {
+    // o link com chave fica em data/central-link.txt (fora do Git) e só vale neste computador
+    const local = /^(::1|127\.0\.0\.1|::ffff:127\.0\.0\.1)$/.test(req.socket.remoteAddress) && !req.headers['x-forwarded-for'] &&
+      /^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host || '');
+    res.writeHead(302, { Location: local ? linkDaCentral() : LUNARO_URL, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
+    return res.end();
   }
   if (rota === '/api/claude' && req.method === 'GET') {
     return json(res, 200, await estadoClaude());

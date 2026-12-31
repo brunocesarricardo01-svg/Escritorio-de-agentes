@@ -13,7 +13,6 @@
   const nomeCurto = n => String(n).replace(/^(ITAL'IN HOUSE|MULTISHINE)\s+/i, '').replace(/\s+(ME|LTDA)$/i, '')
     .toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase()).replace('Sao ', 'São ').replace(/^Jau$/, 'Jaú');
   const ST = { fechado: ['Fechado', 'ok'], fechado_ressalvas: ['Com ressalvas', 'aten'], pendente: ['Pendente', 'urg'], 'sem fechamento': ['Sem fechamento', ''] };
-  const CENTRAL = 'https://script.google.com/macros/s/AKfycbx4rJdGb84cmT7u4WvvFbP3YcBdTkN0jXQ9gntPU-zK32-ZkA12_wJFzR5Xj8nsI2JC/exec';
   let vista = 'hoje', mes = '', aviso = '', pedido = 0;
   const textos = {};                  // o que o botão de cada loja copia
 
@@ -130,7 +129,7 @@
         <div class="ges-abas"><button data-vista="hoje" class="${vista === 'hoje' ? 'on' : ''}">Hoje</button>
           <button data-vista="mes" class="${vista === 'mes' ? 'on' : ''}">Fechamento do mês</button></div>
         <span class="ges-acoes">${vista === 'hoje' ? '<button class="btn primary" id="ges-copiar">📋 Copiar aviso do dia</button>' : ''}
-          <a class="btn" href="${CENTRAL}" target="_blank" rel="noopener">🏬 Abrir a Central</a>
+          <a class="btn" href="/api/central" target="_blank" rel="noopener noreferrer">🏬 Abrir a Central</a>
           <button class="btn" data-fechar title="Fechar (Esc)">✕</button></span></header>
       <p class="hint" id="ges-copiado"></p>
       <div id="ges-corpo"><p class="hint">Lendo a Central de Lojas…</p></div>`;
